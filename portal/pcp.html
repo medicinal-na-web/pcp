@@ -101,6 +101,9 @@
 #pcproot table.sem thead th{position:sticky; top:0; background:var(--card); z-index:2}
 #pcproot table.sem thead th.lin{z-index:3}
 @media (prefers-reduced-motion:reduce){ #pcproot button.seta i{transition:none} }
+#pcproot table.mapa td.trava{position:relative; font-weight:800; box-shadow:inset 0 0 0 2px #d9402f; border-radius:4px}
+#pcproot table.mapa td.trava::after{content:""; position:absolute; top:0; right:0; border-style:solid; border-width:0 9px 9px 0; border-color:transparent #d9402f transparent transparent}
+#pcproot table.mapa td.tot .motivo{display:block; font-size:11px; font-weight:700; color:#c0281b; white-space:nowrap; text-align:right}
 </style>
 
 <div id="pcproot">
@@ -272,7 +275,7 @@ var GRUPOS = [
 ];
 var ORDEM = ['D0','D1','D2','D3','D4','D5','D6+','Atrasada'];
 /* calor só onde há concentração: abaixo de 25% do maior valor a célula fica branca */
-var CORTE = 0.25;
+var CORTE = 0.25; var TRAVA_MIN = 10, TRAVA_PCT = 0.3;
 var CORES = [[255,232,163],[247,183,96],[236,122,52],[208,48,32],[150,10,16]];
 function calor(p){
   p = Math.max(0, Math.min(1, p)); var x = p * (CORES.length - 1); var i = Math.min(CORES.length - 2, Math.floor(x)); var f = x - i;
@@ -364,7 +367,8 @@ function tabela(g, rows){
     (horas[r.retirada] = horas[r.retirada] || {})[r.horario] = 1;
   });
   var maxDia = Math.max.apply(null, Object.values(porDia).concat([1]));
-  var maxHora = Math.max.apply(null, Object.values(porHora).concat([1]));
+  var maxHoraDia = {};   // mapa de calor dos horários: referência é o maior horário do próprio dia
+  Object.keys(porHora).forEach(function(k){ var d = k.split('|')[0]; if(porHora[k] > (maxHoraDia[d] || 0)) maxHoraDia[d] = porHora[k]; });
   var cg = el('colgroup');
   function col(c){ var x = el('col', c); cg.appendChild(x); }
   col('c-lin'); cols.forEach(function(c){ col(c.tipo === 'setor' ? 'c-set' : 'c-lim'); }); col('c-tot');
@@ -399,12 +403,26 @@ function tabela(g, rows){
     var lum = (0.299*c[0] + 0.587*c[1] + 0.114*c[2]) / 255;
     td.style.color = lum < 0.55 ? '#fff' : '#1a1a1a'; if(lum < 0.55) td.classList.add('forte');
   }
-  function linha(cls, rot, getV, max){
+  // Linha do dia: sem cor; só a trava do dia (a maior célula) ganha moldura, e o Total diz onde é.
+  // Linha de horário: mapa de calor.
+  function linha(cls, rot, getV, max, dia){
     var tr = tb.insertRow(); tr.className = cls;
     var h = el('th','lin'); h.scope = 'row'; if(rot instanceof Node) h.appendChild(rot); else h.textContent = rot; tr.appendChild(h);
-    var tot = 0;
-    cols.forEach(function(c){ var td = tr.insertCell(); var v = getV(c) || 0; tot += v; if(c.tipo === 'limbo') td.classList.add('limbo'); labCls(td, c); pinta(td, v, max); });
-    var tt = tr.insertCell(); tt.className = 'tot'; tt.textContent = n0(tot);
+    var tot = 0, best = null, bv = 0;
+    cols.forEach(function(c){
+      var td = tr.insertCell(); var v = getV(c) || 0; tot += v;
+      if(c.tipo === 'limbo') td.classList.add('limbo'); labCls(td, c);
+      if(dia){ if(v){ td.textContent = n0(v); } else { td.textContent = '·'; td.classList.add('vazio'); } }
+      else pinta(td, v, max);
+      if(v > bv){ bv = v; best = {td:td, c:c}; }
+    });
+    var tt = tr.insertCell(); tt.className = 'tot'; tt.appendChild(el('span', null, n0(tot)));
+    if(dia && best && bv >= TRAVA_MIN && bv / tot >= TRAVA_PCT){
+      var fila = best.c.tipo === 'limbo';
+      var frase = fila ? 'trava: fila após ' + best.c.setor : 'trava: ' + best.c.setor;
+      best.td.classList.add('trava'); best.td.title = frase + ' (' + Math.round(100 * bv / tot) + '% do dia)';
+      tt.appendChild(el('span', 'motivo', '◀ ' + frase));
+    }
   }
   ORDEM.filter(function(b){ return horas[b]; }).forEach(function(b){
     var d0 = b === 'D0', chave = g.nome + '|' + b, aberto = d0 || !!ABERTOS[chave], rot;
@@ -414,10 +432,10 @@ function tabela(g, rows){
       rot.append(el('i'), rotulo(b));
       rot.addEventListener('click', function(){ ABERTOS[chave] = !ABERTOS[chave]; desenhaBlocos(); });
     }
-    linha('dia' + (d0 ? ' d0' : '') + (b === 'Atrasada' ? ' atrasada' : ''), rot, function(c){ return porDia[b + '|' + c.setor + '|' + c.tipo]; }, maxDia);
+    linha('dia' + (d0 ? ' d0' : '') + (b === 'Atrasada' ? ' atrasada' : ''), rot, function(c){ return porDia[b + '|' + c.setor + '|' + c.tipo]; }, maxDia, true);
     if(aberto){
       Object.keys(horas[b]).sort().forEach(function(hh){
-        linha('hora' + (d0 ? ' d0h' : ''), hh, function(c){ return porHora[b + '|' + hh + '|' + c.setor + '|' + c.tipo]; }, maxHora);
+        linha('hora' + (d0 ? ' d0h' : ''), hh, function(c){ return porHora[b + '|' + hh + '|' + c.setor + '|' + c.tipo]; }, maxHoraDia[b] || 1);
       });
     }
   });

@@ -58,6 +58,13 @@ endereço do portal na Infalltech  (login por e-mail com código)
 5. **Hospedagem (Infalltech/CloudPanel):** publicar uma única vez o arquivo `portal/index.html` como site estático (ex.: `pcp.medicinalnaweb.com.br`), com DNS apontando para o servidor da Infalltech e certificado Let's Encrypt. Essa página só busca o app em `brasa_loader_pcp()`. Por isso as atualizações do portal são feitas só no banco (passo 4), sem mexer no servidor.
 6. **Acessos:** o administrador cadastra os e-mails na aba "Acessos" do portal.
 
+## Painel: trava do dia e mapa de calor
+
+- **Linha do dia (D0, D1...):** sem cor. A célula com mais fórmulas do dia é a trava: ganha uma moldura vermelha, e a coluna Total mostra "◀ trava: <setor>". Se a trava estiver num limbo, mostra "trava: fila após <setor>".
+  - Só existe uma trava por dia: os setores seguintes ficam reféns dela.
+  - Ela só aparece se tiver pelo menos 10 fórmulas e 30% do dia (`TRAVA_MIN`, `TRAVA_PCT`).
+- **Linhas de horário:** mapa de calor. A referência é o maior horário do próprio dia, e abaixo de 25% dela a célula fica branca.
+
 ## Aba Tempos (tempo por setor por semana)
 
 - Tempo de cada fórmula em cada setor do portal: da primeira entrada até a última saída do setor. Fica em `pcp_requisicao.s_<setor>_ini/_min/_util` e é calculado pelo gatilho da tabela.
