@@ -104,6 +104,16 @@
 #pcproot table.mapa td.trava{position:relative; font-weight:800; box-shadow:inset 0 0 0 2px #d9402f; border-radius:4px}
 #pcproot table.mapa td.trava::after{content:""; position:absolute; top:0; right:0; border-style:solid; border-width:0 9px 9px 0; border-color:transparent #d9402f transparent transparent}
 #pcproot table.mapa td.tot .motivo{display:block; font-size:11px; font-weight:700; color:#c0281b; white-space:nowrap; text-align:left; padding-left:14px}
+#pcproot table.mapa tr.ontem > *{background-color:#fdf0ee}
+#pcproot table.mapa tr.ontem th.lin{box-shadow:inset 4px 0 0 #c0281b}
+#pcproot table.mapa tr.dia.ontem th.lin, #pcproot table.mapa tr.dia.ontem th.lin button{color:#9c1c12}
+#pcproot table.mapa td.tot .atraso{display:block; text-align:left; padding-left:14px; font-size:11px; line-height:1.35; white-space:nowrap}
+#pcproot table.mapa td.tot .atraso span{display:block}
+#pcproot table.mapa .crit{color:#c0281b; font-weight:700}
+#pcproot table.mapa .naocrit{color:#8a6d1f; font-weight:600}
+#pcproot table.mapa .tag{display:inline-block; font-size:10px; line-height:1; padding:3px 6px; border-radius:9px; margin-left:4px; vertical-align:1px}
+#pcproot table.mapa .tag.crit{background:#c0281b; color:#fff}
+#pcproot table.mapa .tag.naocrit{background:#f6e7b8; color:#6b5312}
 </style>
 
 <div id="pcproot">
@@ -273,7 +283,9 @@ var GRUPOS = [
   {nome:'Externo', esp:'espécies 2, 3 e 4', fluxo:['Ficha','Manip. externo','Rótulo']},
   {nome:'Sachês', esp:'espécie 15', fluxo:['Ficha','Pesagem','Homogeneiz.','Manipulação','Conferência','Rótulo']}
 ];
-var ORDEM = ['D0','D1','D2','D3','D4','D5','D6+','Atrasada'];
+var ORDEM = ['D-1','D0','D1','D2','D3','D4','D5','D6+','Atrasada'];
+/* atraso crítico: loja e entregas; Sedex 67, MaisCabello e Sedex não são críticos */
+var CRITICOS = {'16h · Loja':1, '18h · Entrega manhã':1, '19h · Entrega tarde':1};
 /* calor só onde há concentração: abaixo de 25% do maior valor a célula fica branca */
 var CORTE = 0.25; var TRAVA_MIN = 10, TRAVA_PCT = 0.3;
 var CORES = [[255,232,163],[247,183,96],[236,122,52],[208,48,32],[150,10,16]];
@@ -285,6 +297,10 @@ function calor(p){
 function rotulo(b){
   if(b === 'Atrasada') return 'Atrasadas';
   if(b === 'D6+') return 'D6 em diante';
+  if(b === 'D-1'){
+    var da = DADOS && DADOS.dia_anterior ? new Date(DADOS.dia_anterior + 'T12:00:00') : null;
+    return 'D-1' + (da ? ' · ' + da.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'}) : '');
+  }
   var n = +b.slice(1); var h = new Date(); var d = new Date(h.getFullYear(), h.getMonth(), h.getDate() + n);
   return b + ' · ' + d.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'});
 }
@@ -405,7 +421,7 @@ function tabela(g, rows){
   }
   // Linha do dia: sem cor; só a trava do dia (a maior célula) ganha moldura, e o Total diz onde é.
   // Linha de horário: mapa de calor.
-  function linha(cls, rot, getV, max, dia){
+  function linha(cls, rot, getV, max, dia, extra){
     var tr = tb.insertRow(); tr.className = cls;
     var h = el('th','lin'); h.scope = 'row'; if(rot instanceof Node) h.appendChild(rot); else h.textContent = rot; tr.appendChild(h);
     var tot = 0, best = null, bv = 0;
@@ -423,19 +439,32 @@ function tabela(g, rows){
       best.td.classList.add('trava'); best.td.title = frase + ' (' + Math.round(100 * bv / tot) + '% do dia)';
       tt.appendChild(el('span', 'motivo', '◀ ' + frase));
     }
+    if(extra) tt.appendChild(extra);
   }
   ORDEM.filter(function(b){ return horas[b]; }).forEach(function(b){
-    var d0 = b === 'D0', chave = g.nome + '|' + b, aberto = d0 || !!ABERTOS[chave], rot;
+    var d0 = b === 'D0', atraso = b === 'D-1' || b === 'Atrasada', chave = g.nome + '|' + b, rot;
+    var aberto = d0 || !!ABERTOS[chave];
     if(d0){ rot = el('span'); rot.append(el('span','seta-fixa'), rotulo(b)); }
     else {
       rot = el('button','seta'); rot.type = 'button'; rot.setAttribute('aria-expanded', String(aberto));
       rot.append(el('i'), rotulo(b));
       rot.addEventListener('click', function(){ ABERTOS[chave] = !ABERTOS[chave]; desenhaBlocos(); });
     }
-    linha('dia' + (d0 ? ' d0' : '') + (b === 'Atrasada' ? ' atrasada' : ''), rot, function(c){ return porDia[b + '|' + c.setor + '|' + c.tipo]; }, maxDia, true);
+    var extra = null;
+    if(atraso){
+      var crit = 0, nao = 0;
+      Object.keys(porHora).forEach(function(k){ var p = k.split('|'); if(p[0] === b){ if(CRITICOS[p[1]]) crit += porHora[k]; else nao += porHora[k]; } });
+      extra = el('span', 'atraso');
+      if(crit) extra.appendChild(el('span', 'crit', '⚠ ' + n0(crit) + ' crítico' + (crit > 1 ? 's' : '')));
+      if(nao) extra.appendChild(el('span', 'naocrit', n0(nao) + ' não crítico' + (nao > 1 ? 's' : '')));
+    }
+    var cls = 'dia' + (d0 ? ' d0' : '') + (b === 'D-1' ? ' ontem' : '') + (b === 'Atrasada' ? ' atrasada' : '');
+    linha(cls, rot, function(c){ return porDia[b + '|' + c.setor + '|' + c.tipo]; }, maxDia, true, extra);
     if(aberto){
       Object.keys(horas[b]).sort().forEach(function(hh){
-        linha('hora' + (d0 ? ' d0h' : ''), hh, function(c){ return porHora[b + '|' + hh + '|' + c.setor + '|' + c.tipo]; }, maxHoraDia[b] || 1);
+        var r = hh;
+        if(atraso && hh !== 'sem horário'){ r = el('span'); r.append(document.createTextNode(hh + ' '), CRITICOS[hh] ? el('span', 'tag crit', 'crítico') : el('span', 'tag naocrit', 'não crítico')); }
+        linha('hora' + (d0 ? ' d0h' : '') + (b === 'D-1' ? ' ontem' : ''), r, function(c){ return porHora[b + '|' + hh + '|' + c.setor + '|' + c.tipo]; }, maxHoraDia[b] || 1);
       });
     }
   });

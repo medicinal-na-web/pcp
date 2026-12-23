@@ -64,6 +64,10 @@ endereço do portal na Infalltech  (login por e-mail com código)
   - Só existe uma trava por dia: os setores seguintes ficam reféns dela.
   - Ela só aparece se tiver pelo menos 10 fórmulas e 30% do dia (`TRAVA_MIN`, `TRAVA_PCT`).
 - **Linhas de horário:** mapa de calor. A referência é o maior horário do próprio dia, e abaixo de 25% dela a célula fica branca.
+- **D-1:** fórmulas ainda em produção com retirada no último dia útil (pula domingo e feriados). A linha fica no topo, com fundo rosado, e começa fechada.
+  - O Total mostra "⚠ N críticos" (16h Loja, 18h e 19h Entregas) e "N não críticos" (Sedex 67, MaisCabello e Sedex).
+  - Ao abrir, cada horário ganha a etiqueta crítico/não crítico.
+  - Retiradas mais antigas continuam em "Atrasadas", com a mesma contagem.
 
 ## Aba Tempos (tempo por setor por semana)
 
