@@ -80,6 +80,15 @@ endereço do portal na Infalltech  (login por e-mail com código)
   - o dia recebe "atraso crítico" quando Loja + Entregas somam metade ou mais do atraso;
   - o setor com mais atraso crítico ganha moldura e a nota "trava do atraso crítico".
 
+## Aba Entrega
+
+- Uma linha por série, agrupada por requisição, para as requisições com retirada até hoje que ainda têm série em produção (função `pcp_entrega`, migration `pcp_007_entrega.sql`).
+- **Decisão por requisição:**
+  - *Reagendar p/ próximo horário*: alguma série ainda está em Atendimento, Ficha, Pesagem, Homogeneização (ou no limbo entre eles) ou dentro da manipulação (interno, externo, diferenciados, sachês).
+  - *Esperar*: todas as séries já saíram do laboratório (limbo), estão em Conferência ou Rótulo, ou estão prontas.
+- Agrupada por dia e horário de retirada; filtros por retirada (atrasadas, hoje, todas), decisão e número da requisição.
+- A aba Atrasos não tem mais os blocos de resumo no topo; só a tabela.
+
 ## Aba Tempos (tempo por setor por semana)
 
 - Tempo de cada fórmula em cada setor do portal: da primeira entrada até a última saída do setor. Fica em `pcp_requisicao.s_<setor>_ini/_min/_util` e é calculado pelo gatilho da tabela.

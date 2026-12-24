@@ -129,6 +129,23 @@
 #pcproot table.atr td{text-align:center}
 #pcproot table.atr td.crit{color:#c0281b; font-weight:700}
 #pcproot table.atr tr.dia th.lin .tag{margin-left:8px}
+#pcproot table.ent{border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; font-size:13px}
+#pcproot table.ent th,#pcproot table.ent td{padding:5px 10px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top}
+#pcproot table.ent thead th{color:var(--mut); font-weight:600; position:sticky; top:0; background:var(--card); z-index:1}
+#pcproot table.ent tr.grp th{background:#f3f5f8; color:var(--ink); font-size:13px; padding-top:9px; border-bottom:1px solid var(--frame)}
+#pcproot table.ent tr.grp.atr th{background:#fdf0ee; color:#a3271b; box-shadow:inset 4px 0 0 #c0281b}
+#pcproot table.ent tr.grp small{font-weight:400; color:var(--mut); margin-left:8px}
+#pcproot table.ent tr.req1 td{border-top:2px solid var(--line)}
+#pcproot table.ent td.rq{font-weight:700; white-space:nowrap}
+#pcproot table.ent td.se{white-space:nowrap; color:var(--mut)}
+#pcproot table.ent td.pr{color:var(--mut)}
+#pcproot table.ent td.st.lab{color:var(--lab); font-weight:600}
+#pcproot table.ent td.st.mot{color:#c0281b; font-weight:700}
+#pcproot table.ent td.st.ok{color:var(--mut)}
+#pcproot table.ent .dec{display:inline-block; padding:3px 10px; border-radius:999px; font-weight:700; font-size:12px; white-space:nowrap}
+#pcproot table.ent .dec.reag{background:#c0281b; color:#fff}
+#pcproot table.ent .dec.esp{background:#f6e7b8; color:#6b5312}
+#pcproot table.ent .dec.ok{background:#e6f2ec; color:#2e7d5b}
 #pcproot table.atr tr th.lin.labl{color:var(--lab); font-weight:600; box-shadow:inset 4px 0 0 var(--lab)}
 </style>
 
@@ -153,7 +170,7 @@
   <div id="pcpApp" class="hidden">
     <header class="top"><div class="topin">
       <div class="brand"><span class="dot"></span><div><b>Portal PCP</b><span>Medicinal · produção</span></div></div>
-      <nav class="tabs"><button type="button" data-tab="painel" class="on">Painel</button><button type="button" data-tab="atrasos">Atrasos</button><button type="button" data-tab="tempos">Tempos</button><button type="button" data-tab="acessos" class="hidden">Acessos</button></nav>
+      <nav class="tabs"><button type="button" data-tab="painel" class="on">Painel</button><button type="button" data-tab="atrasos">Atrasos</button><button type="button" data-tab="entrega">Entrega</button><button type="button" data-tab="tempos">Tempos</button><button type="button" data-tab="acessos" class="hidden">Acessos</button></nav>
       <div class="row"><span class="carga" id="pcpCarga" title="Os dados do FórmulaCerta são carregados a cada 15 minutos, de segunda a sábado, das 7h às 21h">—</span><span class="quem" id="pcpQuem"></span><button class="sec mini" id="pcpSair" type="button">Sair</button></div>
     </div></header>
 
@@ -172,8 +189,21 @@
         <h2>Atrasos: fórmulas que já passaram da data de retirada</h2>
         <p class="sub">Todas as espécies juntas, separadas pelo agendamento. Loja (16h) e Entregas (18h e 19h) são atraso crítico; Sedex (20h Sedex 67, 21h MaisCabello e 22h Sedex) não é crítico. O dia fica marcado como crítico quando Loja + Entregas somam metade ou mais do atraso. Cada setor inclui o limbo depois dele (passe o mouse no número para ver a divisão). A manipulação aparece por laboratório: interno, externo, diferenciados e sachês. D-1 é o último dia útil antes de hoje.</p>
       </div>
-      <div class="kpis" id="atKpis"></div>
       <div class="card"><div class="tw" id="atTabela"></div></div>
+    </div>
+
+    <div class="wrap hidden" id="tab-entrega">
+      <div class="card">
+        <h2>Entrega: decisão por requisição</h2>
+        <p class="sub">Requisições com retirada até hoje que ainda têm alguma série em produção, com o setor de cada série. Se alguma série ainda está antes do fim do processo (Ficha, Pesagem, Homogeneização ou dentro da manipulação: interno, externo, diferenciados ou sachês), a requisição é para <b>reagendar no próximo horário</b>. Se todas já estão no fim (saíram do laboratório, Conferência ou Rótulo), é para <b>esperar</b>. Séries prontas aparecem só para conferência.</p>
+        <div class="filtros" style="margin-top:12px">
+          <div><label for="enDia">Retirada</label><select id="enDia"><option value="atr">Atrasadas (antes de hoje)</option><option value="hoje">Hoje</option><option value="">Todas</option></select></div>
+          <div><label for="enDec">Decisão</label><select id="enDec"><option value="">Todas</option><option value="reag">Reagendar</option><option value="esp">Esperar</option></select></div>
+          <div><label for="enBusca">Requisição</label><input id="enBusca" inputmode="numeric" placeholder="nº da requisição"></div>
+        </div>
+      </div>
+      <div class="card"><div class="tw" id="enTabela"></div></div>
+      <div class="err" id="enErr"></div>
     </div>
 
     <div class="wrap hidden" id="tab-tempos">
@@ -339,6 +369,7 @@ async function carrega(){
     seloCarga(at);
     desenhaBlocos();
     desenhaAtrasos();
+    if(!$('tab-entrega').classList.contains('hidden')) carregaEntrega();
   }catch(e){ if(String(e.message) !== 'sessao') $('pcpErrApp').textContent = e.message || 'Não foi possível carregar o painel.'; }
   finally{ $('pcpAtualizar').disabled = false; }
 }
@@ -530,14 +561,7 @@ function desenhaAtrasos(){
   function soma(d, c){ return AT_SETORES.reduce(function(a, st){ return a + val(d, st, c); }, 0); }
   function somaTudo(d){ return ['loja','ent','sedex','sem'].reduce(function(a, c){ return a + soma(d, c); }, 0); }
 
-  // indicadores
-  var k = $('atKpis'); k.textContent = '';
-  var crit = 0, nao = 0, tot = 0;
-  DIAS.forEach(function(d){ crit += soma(d.k,'loja') + soma(d.k,'ent'); nao += soma(d.k,'sedex'); tot += somaTudo(d.k); });
-  function kpi(cls, rot, v, sub){ var c = el('div','card kpi ' + cls); c.append(el('span','kr', rot), el('strong', null, n0(v)), el('span','ks', sub)); k.appendChild(c); }
-  kpi('', 'Fórmulas atrasadas', tot, 'D-1 ' + n0(somaTudo('D-1')) + ' · D-2 ou antes ' + n0(somaTudo('Atrasada')));
-  kpi('crit', 'Atraso crítico', crit, 'Loja + Entregas' + (tot ? ' · ' + Math.round(100 * crit / tot) + '%' : ''));
-  kpi('naocrit', 'Atraso não crítico', nao, 'Sedex' + (tot ? ' · ' + Math.round(100 * nao / tot) + '%' : ''));
+  var tot = DIAS.reduce(function(a, d){ return a + somaTudo(d.k); }, 0);
 
   // tabela
   var t = el('table','mapa atr');
@@ -581,6 +605,96 @@ function desenhaAtrasos(){
   var tx = tr2.insertCell(); tx.className = 'tot'; tx.textContent = n0(tot);
   var box = $('atTabela'); box.textContent = ''; box.appendChild(t);
 }
+
+/* entrega: decisão por requisição */
+var ENTREGA = null;
+var EN_LAB = {'Interno':'Manip. interno', 'Externo':'Manip. externo', 'Diferenciados':'Manip. diferenciados', 'Sachês':'Manip. sachês', 'Outras':'Manipulação'};
+// onde está a série e o que isso pede: reag (ainda produzindo), esp (fim do processo), ok (pronta)
+function enEtapa(r){
+  var p = r.pos, lim = r.op === 2;
+  if(p >= 60 || (p === 50 && lim)) return {t:'Pronta', d:'ok'};
+  if(p === 41 || p === 50) return {t:'Rótulo', d:'esp'};
+  if(p === 35) return {t: lim ? 'Conferência (saiu, aguardando rótulo)' : 'Conferência', d:'esp'};
+  if(p === 40 || (p >= 32 && p <= 34) || (r.grupo === 'Externo' && (p === 30 || p === 31))){
+    var lab = r.grupo === 'Externo' ? EN_LAB.Externo : (EN_LAB[r.grupo] || 'Manipulação');
+    return lim ? {t: lab + ' (saiu, aguardando conferência)', d:'esp', lab:true} : {t: lab, d:'reag', lab:true};
+  }
+  var nome = p <= 10 ? 'Atendimento' : p <= 21 ? 'Ficha' : p === 30 ? 'Pesagem' : p === 31 ? 'Homogeneização' : 'Posição ' + p;
+  return {t: nome + (lim ? ' (saiu, aguardando o próximo setor)' : ''), d:'reag'};
+}
+var EN_DEC = {reag:'Reagendar p/ próximo horário', esp:'Esperar', ok:'Pronta'};
+async function carregaEntrega(){
+  $('enErr').textContent = '';
+  try{ ENTREGA = await rpc('pcp_entrega', {}); desenhaEntrega(); }
+  catch(e){ if(String(e.message) !== 'sessao') $('enErr').textContent = e.message || 'Não foi possível carregar a entrega.'; }
+}
+function enHoje(){ var h = new Date(); return h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0'); }
+function desenhaEntrega(){
+  var box = $('enTabela'); box.textContent = '';
+  if(!ENTREGA) return;
+  var hoje = enHoje(), ant = ENTREGA.dia_anterior;
+  var fDia = $('enDia').value, fDec = $('enDec').value, fBusca = $('enBusca').value.replace(/\D/g, '');
+  // agrupa séries por requisição
+  var reqs = {}, ordem = [];
+  (ENTREGA.linhas || []).forEach(function(r){
+    var k = r.cdfil + '-' + r.nrrqu;
+    if(!reqs[k]){ reqs[k] = {k:k, cdfil:r.cdfil, nrrqu:r.nrrqu, series:[], ret:null}; ordem.push(k); }
+    var e = enEtapa(r); r.et = e; reqs[k].series.push(r);
+    var rr = (r.dtret || '') + ' ' + (r.hora || '99:99');
+    if(e.d !== 'ok' && (!reqs[k].ret || rr < reqs[k].ret.rr)) reqs[k].ret = {rr:rr, dtret:r.dtret, horario:r.horario, hora:r.hora};
+  });
+  var lst = ordem.map(function(k){ var q = reqs[k];
+    q.dec = q.series.some(function(s){ return s.et.d === 'reag'; }) ? 'reag' : q.series.some(function(s){ return s.et.d === 'esp'; }) ? 'esp' : 'ok';
+    q.series.sort(function(a, b){ return Number(a.serier) - Number(b.serier); });
+    return q; })
+  .filter(function(q){
+    if(!q.ret || q.dec === 'ok') return false;
+    if(fDia === 'atr' && q.ret.dtret >= hoje) return false;
+    if(fDia === 'hoje' && q.ret.dtret !== hoje) return false;
+    if(fDec && q.dec !== fDec) return false;
+    if(fBusca && String(q.nrrqu).indexOf(fBusca) < 0) return false;
+    return true; })
+  .sort(function(a, b){ return a.ret.rr < b.ret.rr ? -1 : a.ret.rr > b.ret.rr ? 1 : a.nrrqu - b.nrrqu; });
+  if(!lst.length){ box.appendChild(el('p', 'sub', 'Nenhuma requisição com esse filtro.')); return; }
+  var t = el('table', 'ent');
+  var hr = t.createTHead().insertRow();
+  ['Requisição','Série','Espécie','Onde está','Decisão'].forEach(function(x){ hr.appendChild(el('th', null, x)); });
+  var tb = t.createTBody(), grupo = null;
+  lst.forEach(function(q){
+    var g = q.ret.dtret + '|' + q.ret.horario;
+    if(g !== grupo){
+      grupo = g;
+      var n = lst.filter(function(x){ return x.ret.dtret + '|' + x.ret.horario === g; });
+      var d = new Date(q.ret.dtret + 'T12:00:00');
+      var dia = d.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'});
+      var tag = q.ret.dtret === hoje ? 'hoje' : q.ret.dtret === ant ? 'D-1' : 'atrasada';
+      var gr = tb.insertRow(); gr.className = 'grp' + (q.ret.dtret < hoje ? ' atr' : '');
+      var gh = el('th'); gh.colSpan = 5;
+      gh.append(document.createTextNode(dia + ' (' + tag + ') · ' + q.ret.horario),
+        el('small', null, n.length + (n.length === 1 ? ' requisição' : ' requisições') + ' · ' +
+          n.filter(function(x){ return x.dec === 'reag'; }).length + ' reagendar · ' + n.filter(function(x){ return x.dec === 'esp'; }).length + ' esperar'));
+      gr.appendChild(gh);
+    }
+    q.series.forEach(function(s, i){
+      var r = tb.insertRow(); if(i === 0) r.className = 'req1';
+      if(i === 0){
+        var c = r.insertCell(); c.className = 'rq'; c.rowSpan = q.series.length;
+        c.textContent = (q.cdfil !== 1 ? 'F' + q.cdfil + ' · ' : '') + q.nrrqu;
+      }
+      var se = r.insertCell(); se.className = 'se'; se.textContent = q.nrrqu + '-' + s.serier;
+      var es = r.insertCell(); es.className = 'pr'; es.textContent = s.grupo + (s.dtret !== q.ret.dtret || s.hora !== q.ret.hora ? ' · ret. ' + s.dtret.slice(8, 10) + '/' + s.dtret.slice(5, 7) + ' ' + (s.hora || '') : '');
+      var st = r.insertCell(); st.className = 'st' + (s.et.d === 'ok' ? ' ok' : q.dec === 'reag' && s.et.d === 'reag' ? ' mot' : s.et.lab ? ' lab' : '');
+      st.textContent = s.et.t;
+      if(i === 0){
+        var dc = r.insertCell(); dc.rowSpan = q.series.length;
+        dc.appendChild(el('span', 'dec ' + q.dec, EN_DEC[q.dec]));
+      }
+    });
+  });
+  box.appendChild(t);
+}
+['enDia','enDec'].forEach(function(id){ $(id).addEventListener('change', desenhaEntrega); });
+$('enBusca').addEventListener('input', desenhaEntrega);
 
 /* tempos por setor e semana */
 var SETORES = ['Ficha','Pesagem','Homogeneização','Manipulação','Conferência','Rótulo'];
@@ -694,9 +808,10 @@ $('acSalvar').addEventListener('click', salvaAcesso);
 document.querySelectorAll('#pcproot nav.tabs button').forEach(function(b){
   b.addEventListener('click', function(){
     document.querySelectorAll('#pcproot nav.tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
-    ['painel','atrasos','tempos','acessos'].forEach(function(t){ $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
+    ['painel','atrasos','entrega','tempos','acessos'].forEach(function(t){ $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
     if(b.dataset.tab === 'acessos') carregaAcessos();
     if(b.dataset.tab === 'tempos') carregaTempos();
+    if(b.dataset.tab === 'entrega') carregaEntrega();
   });
 });
 
