@@ -621,6 +621,8 @@ function enEtapa(r){
     var lab = r.grupo === 'Externo' ? EN_LAB.Externo : (EN_LAB[r.grupo] || 'Manipulação');
     return lim ? {t: 'saiu ' + lab.replace('Manip. ', 'do '), d:'esp', lab:true} : {t: lab, d:'reag', lab:true};
   }
+  // saiu da homogeneização e ainda não entrou no laboratório: mostra qual laboratório está esperando
+  if(p === 31 && lim) return {t:'aguardando ' + (EN_LAB[r.grupo] || 'Manipulação'), d:'reag', lab:true};
   var nome = p <= 10 ? 'Atendimento' : p <= 21 ? 'Ficha' : p === 30 ? 'Pesagem' : p === 31 ? 'Homogeneização' : 'Posição ' + p;
   return {t: lim ? 'saiu ' + nome : nome, d:'reag'};
 }
