@@ -1,5 +1,6 @@
 -- Aba Entrega: uma linha por série das requisições com retirada até hoje (últimos 7 dias)
--- que ainda têm alguma série sem terminar. A decisão (esperar / reagendar) é feita no portal.
+-- que ainda têm alguma série sem terminar, mais todas as de hoje e de D-1 (inclusive as já prontas,
+-- para o bloco de conferência). A decisão (remarcar / aguardar / pronta) é feita no portal.
 create or replace function public.pcp_entrega()
  returns jsonb
  language plpgsql
@@ -35,9 +36,10 @@ begin
              r.max_posicao as pos, r.max_operacao as op
         from public.pcp_requisicao r
        where r.dtret between d_hoje - 7 and d_hoje
-         and exists (select 1 from public.pcp_requisicao p
-                      where p.cdfil = r.cdfil and p.nrrqu = r.nrrqu
-                        and p.max_posicao <= 50 and not (p.max_posicao = 50 and p.max_operacao = 2))
+         and (r.dtret in (d_hoje, d_ant)            -- hoje e D-1 completos (inclui as já prontas, para conferência)
+              or exists (select 1 from public.pcp_requisicao p
+                          where p.cdfil = r.cdfil and p.nrrqu = r.nrrqu
+                            and p.max_posicao <= 50 and not (p.max_posicao = 50 and p.max_operacao = 2)))
     ) x), '[]'::jsonb)
   ) into v;
   return v;

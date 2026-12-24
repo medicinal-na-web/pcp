@@ -71,14 +71,17 @@ endereço do portal na Infalltech  (login por e-mail com código)
 
 ## Aba Entrega
 
-- Mostra só requisições atrasadas, ou seja, com o horário de retirada já passado. Os dados vêm da função `pcp_entrega`, criada na migration `pcp_007_entrega.sql`.
-- **Como consultar:** a tela abre vazia. O usuário escolhe a **Categoria** e clica em **Consultar**. Ao mudar a categoria, a tela limpa até a próxima consulta.
-- **Categorias:** Entrega manhã (18h), Entrega tarde (19h), Sedex (20h, 21h e 22h) e Loja (16h).
-- **Dia agendado:** fixo, definido pela categoria. Loja olha o agendamento de hoje; Entrega manhã, Entrega tarde e Sedex olham o de ontem (D-1).
-- **Resultado:** sempre dois blocos, **Remarcar** e **Aguardar**, com uma linha por requisição.
-  - Cada linha mostra só a série mais atrasada: a que está no ponto mais atrás do processo.
-  - **Remarcar:** alguma série ainda está em produção, de Atendimento até dentro da manipulação.
-  - **Aguardar:** todas as séries já saíram do laboratório, estão na conferência ou no rótulo, ou estão prontas.
+- Andamento por requisição. Os dados vêm da função `pcp_entrega`, criada na migration `pcp_007_entrega.sql`. Ela traz:
+  - requisições dos últimos 7 dias que ainda têm alguma série em produção;
+  - todas as requisições de hoje e de D-1, inclusive as já prontas, para a coluna Prontas.
+- **Como consultar:** a tela abre vazia. O usuário escolhe a **Categoria** (Entrega manhã 18h, Entrega tarde 19h, Sedex ou Loja 16h) e clica em **Consultar**. O dia vem da categoria.
+- **Entrega manhã, Entrega tarde e Sedex:**
+  - olham o agendamento de ontem (D-1), só depois que o horário de retirada passou;
+  - colunas: **Remarcar** (alguma série ainda na área produtiva, até dentro da manipulação), **Aguardar** (todas já saíram do laboratório, estão na conferência ou no rótulo) e **Prontas** (todas as séries já passaram do rótulo).
+- **Loja:**
+  - olha o dia de hoje a qualquer hora, para acompanhar o andamento;
+  - colunas: **Possível atraso**, **Encaminhamento normal** e **Prontas**, com a mesma regra.
+- Cada linha mostra só a série mais atrasada. Nas prontas, mostra quantas séries a requisição tem.
 - A antiga aba Atrasos saiu do menu.
 ## Aba Tempos (tempo por setor por semana)
 

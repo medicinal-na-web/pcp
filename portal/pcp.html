@@ -142,9 +142,10 @@
 #pcproot .sr{display:inline-block; margin:2px 6px 2px 0; padding:2px 8px; border-radius:6px; background:#f3f5f8; color:var(--ink); white-space:nowrap}
 #pcproot .sr b{color:var(--mut); font-weight:600; margin-right:4px}
 #pcproot .sr.reag{background:#fdecea; color:#a3271b}
-#pcproot .enblocos{display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:16px; align-items:start}
+#pcproot .enblocos{display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; align-items:start}
 #pcproot .enbloco h3{margin:0 0 8px; font-size:16px; display:flex; gap:8px; align-items:center}
-#pcproot .enbloco.reag{border-top:4px solid #c0281b} #pcproot .enbloco.esp{border-top:4px solid #d9a92a}
+#pcproot .enbloco.reag{border-top:4px solid #c0281b} #pcproot .enbloco.esp{border-top:4px solid #d9a92a} #pcproot .enbloco.ok{border-top:4px solid #2e7d5b}
+#pcproot .dec.ok{background:#e6f2ec; color:#2e7d5b} #pcproot .sr.ok{background:#e6f2ec; color:#2e7d5b}
 #pcproot .enbloco h3 small{font-weight:400; color:var(--mut); font-size:13px}
 #pcproot table.ent td.hr{width:90px; color:var(--mut); white-space:nowrap}
 #pcproot .pron{color:var(--mut); font-size:12px; white-space:nowrap}
@@ -196,8 +197,8 @@
 
     <div class="wrap hidden" id="tab-entrega">
       <div class="card">
-        <h2>Entrega: requisições atrasadas</h2>
-        <p class="sub">Só entram requisições cujo horário de retirada já passou. Escolha a categoria e clique em Consultar. O dia vem da categoria: Loja olha o agendamento de hoje; Entrega manhã, Entrega tarde e Sedex, o de ontem.</p>
+        <h2>Entrega: andamento por requisição</h2>
+        <p class="sub">Escolha a categoria e clique em Consultar. Entrega manhã, Entrega tarde e Sedex mostram o agendamento de ontem que já passou do horário: remarcar, aguardar ou pronta. Loja mostra o dia de hoje a qualquer hora, para acompanhar: possível atraso (ainda na área produtiva), encaminhamento normal ou pronta.</p>
         <div class="filtros" style="margin-top:12px">
           <div><label for="enCat">Categoria</label><select id="enCat"><option value="">Escolha…</option><option value="manha">Entrega manhã (18h)</option><option value="tarde">Entrega tarde (19h)</option><option value="sedex">Sedex (20h, 21h e 22h)</option><option value="loja">Loja (16h)</option></select></div>
           <div><label for="enDia">Dia agendado</label><select id="enDia" disabled title="Definido pela categoria: Loja olha hoje; Entregas e Sedex olham ontem"><option value="">pela categoria</option><option value="hoje">Hoje</option><option value="ontem">Ontem (D-1)</option></select></div>
@@ -645,15 +646,18 @@ function desenhaEntrega(){
     if(!reqs[k]){ reqs[k] = {cdfil:r.cdfil, nrrqu:r.nrrqu, series:[], ret:null}; ordem.push(k); }
     var e = enEtapa(r); r.et = e; reqs[k].series.push(r);
     var rr = (r.dtret || '') + ' ' + (r.hora || '99:99');
-    if(e.d !== 'ok' && (!reqs[k].ret || rr < reqs[k].ret.rr)) reqs[k].ret = {rr:rr, dtret:r.dtret, horario:r.horario, hora:r.hora, ts:r.retirada};
+    var x = {rr:rr, dtret:r.dtret, horario:r.horario, hora:r.hora, ts:r.retirada};
+    if(e.d !== 'ok' && (!reqs[k].ret || rr < reqs[k].ret.rr)) reqs[k].ret = x;
+    if(!reqs[k].ret0 || rr < reqs[k].ret0.rr) reqs[k].ret0 = x;   // para as prontas
   });
   var lst = ordem.map(function(k){ var q = reqs[k];
+      if(!q.ret) q.ret = q.ret0;
       q.dec = q.series.some(function(s){ return s.et.d === 'reag'; }) ? 'reag' : q.series.some(function(s){ return s.et.d === 'esp'; }) ? 'esp' : 'ok';
       q.series.sort(function(a, b){ return String(a.serier).localeCompare(String(b.serier), 'pt-BR', {numeric:true}); });
       return q; })
     .filter(function(q){
-      if(!q.ret || q.dec === 'ok' || !q.ret.ts) return false;
-      if(new Date(String(q.ret.ts).replace(' ', 'T')) >= agora) return false;          // só o que já passou do horário
+      if(!q.ret || !q.ret.ts) return false;
+      if(fCat !== 'loja' && new Date(String(q.ret.ts).replace(' ', 'T')) >= agora) return false;   // só o que já passou do horário (a Loja acompanha o dia todo)
       var cat = q.ret.horario === '18h · Entrega manhã' ? 'manha' : q.ret.horario === '19h · Entrega tarde' ? 'tarde' : atCol(q.ret.horario);
       if(cat !== fCat) return false;
       var d = q.ret.dtret;
@@ -661,12 +665,13 @@ function desenhaEntrega(){
       if(fDia === 'ontem' && d !== ant) return false;
       return true; })
     .sort(function(a, b){ return a.ret.rr < b.ret.rr ? -1 : a.ret.rr > b.ret.rr ? 1 : a.nrrqu - b.nrrqu; });
-  var blocos = ['reag','esp'];
+  var blocos = ['reag','esp','ok'];
+  var NOME = fCat === 'loja' ? {reag:'Possível atraso', esp:'Encaminhamento normal', ok:'Prontas'} : {reag:'Remarcar', esp:'Aguardar', ok:'Prontas'};
   var wrap = el('div', 'enblocos');
   blocos.forEach(function(dec){
     var its = lst.filter(function(q){ return q.dec === dec; });
     var c = el('div', 'card enbloco ' + dec), h = el('h3');
-    h.append(el('span', 'dec ' + dec, dec === 'reag' ? 'Remarcar' : 'Aguardar'), el('small', null, its.length + (its.length === 1 ? ' requisição' : ' requisições')));
+    h.append(el('span', 'dec ' + dec, NOME[dec]), el('small', null, its.length + (its.length === 1 ? ' requisição' : ' requisições')));
     c.appendChild(h);
     if(!its.length){ c.appendChild(el('p', 'sub', 'Nenhuma requisição.')); wrap.appendChild(c); return; }
     var t = el('table', 'ent'), tb = t.createTBody();
@@ -681,6 +686,7 @@ function desenhaEntrega(){
         var k = s.pos * 10 + (s.op === 2 ? 1 : 0);
         if(!pior || k < pior.k) pior = {k:k, s:s};
       });
+      if(!pior){ var np = q.series.length; sc.appendChild(el('span', 'sr ok', np === 1 ? 'pronta' : np + ' séries prontas')); }
       if(pior){
         var ch = el('span', 'sr' + (pior.s.et.d === 'reag' ? ' reag' : ''));
         ch.append(el('b', null, '-' + pior.s.serier), document.createTextNode(pior.s.et.t)); ch.title = pior.s.grupo;
