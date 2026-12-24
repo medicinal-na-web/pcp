@@ -69,6 +69,17 @@ endereço do portal na Infalltech  (login por e-mail com código)
   - Ao abrir, cada horário ganha a etiqueta crítico/não crítico.
   - Retiradas mais antigas continuam em "Atrasadas", com a mesma contagem.
 
+## Aba Atrasos
+
+- Mostra o D-1 e o "D-2 ou antes" com todas as espécies juntas, sem banco novo: usa os mesmos dados de `pcp_painel`.
+- **Colunas:**
+  - Loja (16h) e Entregas (18h e 19h): atraso crítico;
+  - Sedex (20h, 21h e 22h): atraso não crítico.
+- **Linhas:** o dia e, embaixo dele, o setor onde as fórmulas estão. Cada setor inclui o limbo depois dele, e Manip. externo entra em Manipulação.
+- **Marcações:**
+  - o dia recebe "atraso crítico" quando Loja + Entregas somam metade ou mais do atraso;
+  - o setor com mais atraso crítico ganha moldura e a nota "trava do atraso crítico".
+
 ## Aba Tempos (tempo por setor por semana)
 
 - Tempo de cada fórmula em cada setor do portal: da primeira entrada até a última saída do setor. Fica em `pcp_requisicao.s_<setor>_ini/_min/_util` e é calculado pelo gatilho da tabela.

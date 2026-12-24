@@ -114,6 +114,21 @@
 #pcproot table.mapa .tag{display:inline-block; font-size:10px; line-height:1; padding:3px 6px; border-radius:9px; margin-left:4px; vertical-align:1px}
 #pcproot table.mapa .tag.crit{background:#c0281b; color:#fff}
 #pcproot table.mapa .tag.naocrit{background:#f6e7b8; color:#6b5312}
+#pcproot .kpis{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px}
+#pcproot .kpi{display:grid; gap:2px}
+#pcproot .kpi .kr{font-size:13px; color:var(--mut); font-weight:600}
+#pcproot .kpi strong{font-size:30px; line-height:1.1}
+#pcproot .kpi .ks{font-size:12px; color:var(--mut)}
+#pcproot .kpi.crit{border-left:5px solid #c0281b} #pcproot .kpi.crit strong{color:#c0281b}
+#pcproot .kpi.naocrit{border-left:5px solid #d9a92a} #pcproot .kpi.naocrit strong{color:#8a6d1f}
+#pcproot table.atr col.c-at{width:150px} #pcproot table.atr col.c-tot{width:190px}
+#pcproot table.atr thead th.setor{text-align:center}
+#pcproot table.atr thead th small{display:block; font-weight:400; font-size:11px; color:var(--mut)}
+#pcproot table.atr thead th .tag{margin:4px 0 0}
+#pcproot table.atr thead th.hcrit{border-bottom:3px solid #c0281b} #pcproot table.atr thead th.hnao{border-bottom:3px solid #d9a92a}
+#pcproot table.atr td{text-align:center}
+#pcproot table.atr td.crit{color:#c0281b; font-weight:700}
+#pcproot table.atr tr.dia th.lin .tag{margin-left:8px}
 </style>
 
 <div id="pcproot">
@@ -137,7 +152,7 @@
   <div id="pcpApp" class="hidden">
     <header class="top"><div class="topin">
       <div class="brand"><span class="dot"></span><div><b>Portal PCP</b><span>Medicinal · produção</span></div></div>
-      <nav class="tabs"><button type="button" data-tab="painel" class="on">Painel</button><button type="button" data-tab="tempos">Tempos</button><button type="button" data-tab="acessos" class="hidden">Acessos</button></nav>
+      <nav class="tabs"><button type="button" data-tab="painel" class="on">Painel</button><button type="button" data-tab="atrasos">Atrasos</button><button type="button" data-tab="tempos">Tempos</button><button type="button" data-tab="acessos" class="hidden">Acessos</button></nav>
       <div class="row"><span class="carga" id="pcpCarga" title="Os dados do FórmulaCerta são carregados a cada 15 minutos, de segunda a sábado, das 7h às 21h">—</span><span class="quem" id="pcpQuem"></span><button class="sec mini" id="pcpSair" type="button">Sair</button></div>
     </div></header>
 
@@ -149,6 +164,15 @@
       </div>
       <div id="pcpBlocos"></div>
       <div class="err" id="pcpErrApp"></div>
+    </div>
+
+    <div class="wrap hidden" id="tab-atrasos">
+      <div class="card">
+        <h2>Atrasos: fórmulas que já passaram da data de retirada</h2>
+        <p class="sub">Todas as espécies juntas, separadas pelo agendamento. Loja (16h) e Entregas (18h e 19h) são atraso crítico; Sedex (20h Sedex 67, 21h MaisCabello e 22h Sedex) não é crítico. O dia fica marcado como crítico quando Loja + Entregas somam metade ou mais do atraso. Cada setor inclui o limbo depois dele (passe o mouse no número para ver a divisão). D-1 é o último dia útil antes de hoje.</p>
+      </div>
+      <div class="kpis" id="atKpis"></div>
+      <div class="card"><div class="tw" id="atTabela"></div></div>
     </div>
 
     <div class="wrap hidden" id="tab-tempos">
@@ -313,6 +337,7 @@ async function carrega(){
     $('pcpAtual').textContent = at ? 'Dados do FórmulaCerta de ' + at.toLocaleDateString('pt-BR') + ' às ' + at.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : 'Sem carga de dados';
     seloCarga(at);
     desenhaBlocos();
+    desenhaAtrasos();
   }catch(e){ if(String(e.message) !== 'sessao') $('pcpErrApp').textContent = e.message || 'Não foi possível carregar o painel.'; }
   finally{ $('pcpAtualizar').disabled = false; }
 }
@@ -475,6 +500,86 @@ function tabela(g, rows){
   return t;
 }
 
+/* atrasos: D-1 e D-2 ou antes, todas as espécies, por agendamento */
+var AT_COLS = [
+  {k:'loja', t:'Loja', s:'16h', crit:true},
+  {k:'ent', t:'Entregas', s:'18h e 19h', crit:true},
+  {k:'sedex', t:'Sedex', s:'20h, 21h e 22h', crit:false}
+];
+var AT_SETORES = ['Ficha','Pesagem','Homogeneiz.','Manipulação','Conferência','Rótulo'];
+function atCol(h){
+  if(h === '16h · Loja') return 'loja';
+  if(h === '18h · Entrega manhã' || h === '19h · Entrega tarde') return 'ent';
+  if(h === 'sem horário') return 'sem';
+  return 'sedex';
+}
+function desenhaAtrasos(){
+  var linhas = (DADOS && DADOS.linhas) || [];
+  var DIAS = [{k:'D-1', t: rotulo('D-1')}, {k:'Atrasada', t:'D-2 ou antes'}];
+  var m = {};   // m[dia][setor][col] = {setor, limbo}
+  DIAS.forEach(function(d){ m[d.k] = {}; AT_SETORES.forEach(function(st){ m[d.k][st] = {}; }); });
+  linhas.forEach(function(r){
+    if(!m[r.retirada]) return;
+    var st = r.setor === 'Manip. externo' ? 'Manipulação' : r.setor;
+    var c = atCol(r.horario), x = m[r.retirada][st][c] = m[r.retirada][st][c] || {setor:0, limbo:0};
+    x[r.tipo === 'limbo' ? 'limbo' : 'setor'] += r.n;
+  });
+  function val(d, st, c){ var x = m[d][st][c]; return x ? x.setor + x.limbo : 0; }
+  function soma(d, c){ return AT_SETORES.reduce(function(a, st){ return a + val(d, st, c); }, 0); }
+  function somaTudo(d){ return ['loja','ent','sedex','sem'].reduce(function(a, c){ return a + soma(d, c); }, 0); }
+
+  // indicadores
+  var k = $('atKpis'); k.textContent = '';
+  var crit = 0, nao = 0, tot = 0;
+  DIAS.forEach(function(d){ crit += soma(d.k,'loja') + soma(d.k,'ent'); nao += soma(d.k,'sedex'); tot += somaTudo(d.k); });
+  function kpi(cls, rot, v, sub){ var c = el('div','card kpi ' + cls); c.append(el('span','kr', rot), el('strong', null, n0(v)), el('span','ks', sub)); k.appendChild(c); }
+  kpi('', 'Fórmulas atrasadas', tot, 'D-1 ' + n0(somaTudo('D-1')) + ' · D-2 ou antes ' + n0(somaTudo('Atrasada')));
+  kpi('crit', 'Atraso crítico', crit, 'Loja + Entregas' + (tot ? ' · ' + Math.round(100 * crit / tot) + '%' : ''));
+  kpi('naocrit', 'Atraso não crítico', nao, 'Sedex' + (tot ? ' · ' + Math.round(100 * nao / tot) + '%' : ''));
+
+  // tabela
+  var t = el('table','mapa atr');
+  var cg = el('colgroup'); [ 'c-lin','c-at','c-at','c-at','c-tot' ].forEach(function(c){ cg.appendChild(el('col', c)); }); t.appendChild(cg);
+  var hr = t.createTHead().insertRow();
+  hr.appendChild(el('th','lin','Retirada / setor onde está'));
+  AT_COLS.forEach(function(c){ var h = el('th', 'setor ' + (c.crit ? 'hcrit' : 'hnao')); h.append(document.createTextNode(c.t), el('small', null, c.s), el('span', 'tag ' + (c.crit ? 'crit' : 'naocrit'), c.crit ? 'crítico' : 'não crítico')); hr.appendChild(h); });
+  hr.appendChild(el('th','setor','Total'));
+  var tb = t.createTBody();
+  DIAS.forEach(function(d){
+    var td_ = somaTudo(d.k);
+    var tr = tb.insertRow(); tr.className = 'dia' + (d.k === 'D-1' ? ' ontem' : ' atrasada');
+    var h = el('th','lin'); h.appendChild(document.createTextNode(d.t));
+    var cr = soma(d.k,'loja') + soma(d.k,'ent');
+    if(td_) h.appendChild(el('span', 'tag ' + (cr * 2 >= td_ ? 'crit' : 'naocrit'), cr * 2 >= td_ ? 'atraso crítico' : 'atraso não crítico'));
+    tr.appendChild(h);
+    AT_COLS.forEach(function(c){ var x = tr.insertCell(); var v = soma(d.k, c.k); x.textContent = v ? n0(v) : '·'; if(!v) x.classList.add('vazio'); if(v && c.crit) x.classList.add('crit'); });
+    var tt = tr.insertCell(); tt.className = 'tot'; tt.textContent = n0(td_);
+    // trava: setor com mais atraso crítico no dia
+    var trava = null, tv = 0;
+    AT_SETORES.forEach(function(st){ var v = val(d.k, st, 'loja') + val(d.k, st, 'ent'); if(v > tv){ tv = v; trava = st; } });
+    AT_SETORES.forEach(function(st){
+      var tot = AT_COLS.reduce(function(a, c){ return a + val(d.k, st, c.k); }, 0) + val(d.k, st, 'sem');
+      if(!tot) return;
+      var r = tb.insertRow(); r.className = 'hora' + (d.k === 'D-1' ? ' ontem' : '');
+      r.appendChild(el('th','lin', st));
+      AT_COLS.forEach(function(c){
+        var x = r.insertCell(), o = m[d.k][st][c.k], v = o ? o.setor + o.limbo : 0;
+        x.textContent = v ? n0(v) : '·'; if(!v) x.classList.add('vazio');
+        if(o) x.title = n0(o.setor) + ' no setor · ' + n0(o.limbo) + ' no limbo depois dele';
+        if(v && c.crit) x.classList.add('crit');
+        if(st === trava && c.crit && v >= 5) x.classList.add('trava');
+      });
+      var y = r.insertCell(); y.className = 'tot'; y.appendChild(el('span', null, n0(tot)));
+      if(st === trava && tv >= 5) y.appendChild(el('span', 'motivo', '◀ trava do atraso crítico'));
+    });
+    if(!td_){ var r0 = tb.insertRow(); var c0 = r0.insertCell(); c0.colSpan = 5; c0.className = 'vazio'; c0.textContent = 'Nenhuma fórmula atrasada.'; }
+  });
+  var tr2 = tb.insertRow(); tr2.className = 'total'; tr2.appendChild(el('th','lin','Total'));
+  AT_COLS.forEach(function(c){ var x = tr2.insertCell(); x.textContent = n0(DIAS.reduce(function(a, d){ return a + soma(d.k, c.k); }, 0)); });
+  var tx = tr2.insertCell(); tx.className = 'tot'; tx.textContent = n0(tot);
+  var box = $('atTabela'); box.textContent = ''; box.appendChild(t);
+}
+
 /* tempos por setor e semana */
 var SETORES = ['Ficha','Pesagem','Homogeneização','Manipulação','Conferência','Rótulo'];
 var TEMPOS = null;
@@ -587,7 +692,7 @@ $('acSalvar').addEventListener('click', salvaAcesso);
 document.querySelectorAll('#pcproot nav.tabs button').forEach(function(b){
   b.addEventListener('click', function(){
     document.querySelectorAll('#pcproot nav.tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
-    ['painel','tempos','acessos'].forEach(function(t){ $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
+    ['painel','atrasos','tempos','acessos'].forEach(function(t){ $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
     if(b.dataset.tab === 'acessos') carregaAcessos();
     if(b.dataset.tab === 'tempos') carregaTempos();
   });
