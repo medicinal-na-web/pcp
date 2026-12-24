@@ -142,6 +142,13 @@
 #pcproot .sr{display:inline-block; margin:2px 6px 2px 0; padding:2px 8px; border-radius:6px; background:#f3f5f8; color:var(--ink); white-space:nowrap}
 #pcproot .sr b{color:var(--mut); font-weight:600; margin-right:4px}
 #pcproot .sr.reag{background:#fdecea; color:#a3271b}
+#pcproot .sr b{color:inherit; opacity:.75}
+#pcproot .enbloco.reag .sr.n0{background:#8e1010; color:#fff} #pcproot .enbloco.reag .sr.n1{background:#c0281b; color:#fff}
+#pcproot .enbloco.reag .sr.n2{background:#e0592a; color:#fff} #pcproot .enbloco.reag .sr.n3{background:#f2a04a; color:#3b2205}
+#pcproot .enbloco.reag .sr.n4{background:#f8d27e; color:#4a3608} #pcproot .enbloco.reag .sr.n5{background:#fbe9bd; color:#4a3608}
+#pcproot .enbloco .sr.n0{background:#3f444b; color:#fff} #pcproot .enbloco .sr.n1{background:#59606a; color:#fff}
+#pcproot .enbloco .sr.n2{background:#767d87; color:#fff} #pcproot .enbloco .sr.n3{background:#9aa1aa; color:#fff}
+#pcproot .enbloco .sr.n4{background:#c3c8ce; color:#2b3036} #pcproot .enbloco .sr.n5{background:#e4e7ea; color:#2b3036}
 #pcproot .enblocos{display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:16px; align-items:start}
 #pcproot .enbloco h3{margin:0 0 8px; font-size:16px; display:flex; gap:8px; align-items:center}
 #pcproot .enbloco.reag{border-top:4px solid #c0281b} #pcproot .enbloco.esp{border-top:4px solid #d9a92a} #pcproot .enbloco.ok{border-top:4px solid #2e7d5b}
@@ -626,6 +633,17 @@ function enEtapa(r){
   var nome = p <= 10 ? 'Atendimento' : p <= 21 ? 'Ficha' : p === 30 ? 'Pesagem' : p === 31 ? 'Homogeneização' : 'Posição ' + p;
   return {t: lim ? 'saiu ' + nome : nome, d:'reag'};
 }
+// nível de criticidade pela etapa: 0 Ficha (e Atendimento), 1 Pesagem, 2 Homogeneização, 3 laboratório (interno, diferenciados, sachês, externo), 4 Conferência, 5 Rótulo
+function enNivel(r){
+  var p = r.pos;
+  if(p <= 21) return 0;
+  if(r.grupo === 'Externo' && (p === 30 || p === 31)) return 3;
+  if(p === 30) return 1;
+  if(p === 31) return 2;
+  if(p === 35) return 4;
+  if(p === 41 || p === 50) return 5;
+  return 3;
+}
 var EN_DEC = {reag:'Reagendar', esp:'Esperar', ok:'Pronta'};
 function enPronto(){ return ['enCat','enDia'].every(function(id){ return $(id).value; }); }
 async function carregaEntrega(){
@@ -654,6 +672,13 @@ function desenhaEntrega(){
   });
   var lst = ordem.map(function(k){ var q = reqs[k];
       if(!q.ret) q.ret = q.ret0;
+      // série mais atrasada: a de menor posição no processo (o limbo depois do setor conta como um passo à frente)
+      q.pior = null;
+      q.series.forEach(function(s){
+        if(s.et.d === 'ok') return;
+        var k = s.pos * 10 + (s.op === 2 ? 1 : 0);
+        if(!q.pior || k < q.pior.k) q.pior = {k:k, s:s, n:enNivel(s)};
+      });
       q.dec = q.series.some(function(s){ return s.et.d === 'reag'; }) ? 'reag' : q.series.some(function(s){ return s.et.d === 'esp'; }) ? 'esp' : 'ok';
       q.series.sort(function(a, b){ return String(a.serier).localeCompare(String(b.serier), 'pt-BR', {numeric:true}); });
       return q; })
@@ -666,7 +691,12 @@ function desenhaEntrega(){
       if(fDia === 'hoje' && d !== hoje) return false;
       if(fDia === 'ontem' && d !== ant) return false;
       return true; })
-    .sort(function(a, b){ return a.ret.rr < b.ret.rr ? -1 : a.ret.rr > b.ret.rr ? 1 : a.nrrqu - b.nrrqu; });
+    .sort(function(a, b){   // mais perto do início do processo primeiro; depois pelo horário
+      var na = a.pior ? a.pior.n : 9, nb = b.pior ? b.pior.n : 9;
+      if(na !== nb) return na - nb;
+      var ka = a.pior ? a.pior.k : 0, kb = b.pior ? b.pior.k : 0;
+      if(ka !== kb) return ka - kb;
+      return a.ret.rr < b.ret.rr ? -1 : a.ret.rr > b.ret.rr ? 1 : a.nrrqu - b.nrrqu; });
   var blocos = ['reag','esp','ok'];
   var NOME = fCat === 'loja' ? {reag:'Possível atraso', esp:'Encaminhamento normal', ok:'Prontas'} : {reag:'Remarcar', esp:'Aguardar', ok:'Prontas'};
   var wrap = el('div', 'enblocos');
@@ -681,16 +711,10 @@ function desenhaEntrega(){
       var r = tb.insertRow();
       var a = r.insertCell(); a.className = 'rq'; a.textContent = (q.cdfil !== 1 ? 'F' + q.cdfil + ' · ' : '') + q.nrrqu;
       var hr = r.insertCell(); hr.className = 'hr'; hr.textContent = q.ret.dtret.slice(8, 10) + '/' + q.ret.dtret.slice(5, 7) + ' ' + (q.ret.hora || '');
-      // só a série mais atrasada: a de menor posição no processo (o limbo depois do setor conta como um passo à frente)
-      var sc = r.insertCell(), pior = null;
-      q.series.forEach(function(s){
-        if(s.et.d === 'ok') return;
-        var k = s.pos * 10 + (s.op === 2 ? 1 : 0);
-        if(!pior || k < pior.k) pior = {k:k, s:s};
-      });
+      var sc = r.insertCell(), pior = q.pior;
       if(!pior){ var np = q.series.length; sc.appendChild(el('span', 'sr ok', np === 1 ? 'pronta' : np + ' séries prontas')); }
       if(pior){
-        var ch = el('span', 'sr' + (pior.s.et.d === 'reag' ? ' reag' : ''));
+        var ch = el('span', 'sr n' + pior.n);
         ch.append(el('b', null, '-' + pior.s.serier), document.createTextNode(pior.s.et.t)); ch.title = pior.s.grupo;
         sc.appendChild(ch);
       }

@@ -82,6 +82,7 @@ endereço do portal na Infalltech  (login por e-mail com código)
   - olha o dia de hoje a qualquer hora, para acompanhar o andamento;
   - colunas: **Possível atraso**, **Encaminhamento normal** e **Prontas**, com a mesma regra.
 - Cada linha mostra só a série mais atrasada. Nas prontas, mostra quantas séries a requisição tem.
+- **Ordem e cores por criticidade:** Ficha (inclui Atendimento) → Pesagem → Homogeneização → laboratório (interno, diferenciados, sachês, externo) → Conferência → Rótulo. Quanto mais perto do início do processo, mais para cima. Na coluna de atraso (Remarcar / Possível atraso), a etapa tem cor do vermelho escuro ao amarelo claro; nas outras colunas, a mesma escala em tons de cinza.
 - A antiga aba Atrasos saiu do menu.
 ## Aba Tempos (tempo por setor por semana)
 
