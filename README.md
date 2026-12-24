@@ -82,12 +82,16 @@ endereço do portal na Infalltech  (login por e-mail com código)
 
 ## Aba Entrega
 
-- Uma linha por série, agrupada por requisição, para as requisições com retirada até hoje que ainda têm série em produção (função `pcp_entrega`, migration `pcp_007_entrega.sql`).
-- **Decisão por requisição:**
-  - *Reagendar p/ próximo horário*: alguma série ainda está em Atendimento, Ficha, Pesagem, Homogeneização (ou no limbo entre eles) ou dentro da manipulação (interno, externo, diferenciados, sachês).
-  - *Esperar*: todas as séries já saíram do laboratório (limbo), estão em Conferência ou Rótulo, ou estão prontas.
-- Agrupada por dia e horário de retirada; filtros por retirada (atrasadas, hoje, todas), decisão e número da requisição.
-- A aba Atrasos não tem mais os blocos de resumo no topo; só a tabela.
+- Mostra só requisições atrasadas, ou seja, com o horário de retirada já passado. Os dados vêm da função `pcp_entrega`, criada na migration `pcp_007_entrega.sql`.
+- **Como consultar:** a tela abre vazia. O usuário escolhe os três filtros e clica em **Consultar**. Ao mudar qualquer filtro, a tela limpa até a próxima consulta.
+- **Filtros:**
+  - **Categoria:** Entregas (18h e 19h), Sedex (20h, 21h e 22h) ou Loja (16h);
+  - **Dia agendado:** hoje, ontem (D-1) ou antes de ontem;
+  - **Situação:** remarcar e aguardar, só remarcar ou só aguardar.
+- **Resultado:** blocos **Remarcar** e **Aguardar**, com uma linha por requisição. Cada linha mostra as séries que faltam, com o setor de cada uma, e o número de séries prontas.
+  - **Remarcar:** alguma série ainda está em produção, de Atendimento até dentro da manipulação.
+  - **Aguardar:** todas as séries já saíram do laboratório, estão na conferência ou no rótulo, ou estão prontas.
+- A aba Atrasos não tem blocos de resumo no topo; mostra só a tabela.
 
 ## Aba Tempos (tempo por setor por semana)
 
