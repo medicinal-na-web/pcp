@@ -172,7 +172,7 @@
   <div id="pcpApp" class="hidden">
     <header class="top"><div class="topin">
       <div class="brand"><span class="dot"></span><div><b>Portal PCP</b><span>Medicinal · produção</span></div></div>
-      <nav class="tabs"><button type="button" data-tab="painel" class="on">Painel</button><button type="button" data-tab="atrasos">Atrasos</button><button type="button" data-tab="entrega">Entrega</button><button type="button" data-tab="tempos">Tempos</button><button type="button" data-tab="acessos" class="hidden">Acessos</button></nav>
+      <nav class="tabs"><button type="button" data-tab="painel" class="on">Painel</button><button type="button" data-tab="entrega">Entrega</button><button type="button" data-tab="tempos">Tempos</button><button type="button" data-tab="acessos" class="hidden">Acessos</button></nav>
       <div class="row"><span class="carga" id="pcpCarga" title="Os dados do FórmulaCerta são carregados a cada 15 minutos, de segunda a sábado, das 7h às 21h">—</span><span class="quem" id="pcpQuem"></span><button class="sec mini" id="pcpSair" type="button">Sair</button></div>
     </div></header>
 
@@ -197,11 +197,10 @@
     <div class="wrap hidden" id="tab-entrega">
       <div class="card">
         <h2>Entrega: requisições atrasadas</h2>
-        <p class="sub">Só entram requisições cujo horário de retirada já passou. Escolha os três filtros e clique em Consultar.</p>
+        <p class="sub">Só entram requisições cujo horário de retirada já passou. Escolha a categoria e clique em Consultar. O dia vem da categoria: Loja olha o agendamento de hoje; Entrega manhã, Entrega tarde e Sedex, o de ontem.</p>
         <div class="filtros" style="margin-top:12px">
-          <div><label for="enCat">Categoria</label><select id="enCat"><option value="">Escolha…</option><option value="ent">Entregas (18h e 19h)</option><option value="sedex">Sedex (20h, 21h e 22h)</option><option value="loja">Loja (16h)</option></select></div>
-          <div><label for="enDia">Dia agendado</label><select id="enDia"><option value="">Escolha…</option><option value="hoje">Hoje</option><option value="ontem">Ontem (D-1)</option><option value="antes">Antes de ontem</option></select></div>
-          <div><label for="enDec">Situação</label><select id="enDec"><option value="">Escolha…</option><option value="todas">Remarcar e aguardar</option><option value="reag">Só remarcar</option><option value="esp">Só aguardar</option></select></div>
+          <div><label for="enCat">Categoria</label><select id="enCat"><option value="">Escolha…</option><option value="manha">Entrega manhã (18h)</option><option value="tarde">Entrega tarde (19h)</option><option value="sedex">Sedex (20h, 21h e 22h)</option><option value="loja">Loja (16h)</option></select></div>
+          <div><label for="enDia">Dia agendado</label><select id="enDia" disabled title="Definido pela categoria: Loja olha hoje; Entregas e Sedex olham ontem"><option value="">pela categoria</option><option value="hoje">Hoje</option><option value="ontem">Ontem (D-1)</option></select></div>
           <button type="button" id="enConsultar" disabled>Consultar</button>
         </div>
       </div>
@@ -625,7 +624,7 @@ function enEtapa(r){
   return {t: lim ? 'saiu ' + nome : nome, d:'reag'};
 }
 var EN_DEC = {reag:'Reagendar', esp:'Esperar', ok:'Pronta'};
-function enPronto(){ return ['enCat','enDia','enDec'].every(function(id){ return $(id).value; }); }
+function enPronto(){ return ['enCat','enDia'].every(function(id){ return $(id).value; }); }
 async function carregaEntrega(){
   $('enErr').textContent = ''; $('enRes').textContent = '';
   if(!enPronto()) return;
@@ -639,7 +638,7 @@ function desenhaEntrega(){
   var box = $('enRes'); box.textContent = '';
   if(!ENTREGA) return;
   var agora = new Date(), hoje = enIso(agora), ant = ENTREGA.dia_anterior;
-  var fCat = $('enCat').value, fDia = $('enDia').value, fDec = $('enDec').value;
+  var fCat = $('enCat').value, fDia = $('enDia').value;
   var reqs = {}, ordem = [];
   (ENTREGA.linhas || []).forEach(function(r){
     var k = r.cdfil + '-' + r.nrrqu;
@@ -655,14 +654,14 @@ function desenhaEntrega(){
     .filter(function(q){
       if(!q.ret || q.dec === 'ok' || !q.ret.ts) return false;
       if(new Date(String(q.ret.ts).replace(' ', 'T')) >= agora) return false;          // só o que já passou do horário
-      if(atCol(q.ret.horario) !== fCat) return false;
+      var cat = q.ret.horario === '18h · Entrega manhã' ? 'manha' : q.ret.horario === '19h · Entrega tarde' ? 'tarde' : atCol(q.ret.horario);
+      if(cat !== fCat) return false;
       var d = q.ret.dtret;
       if(fDia === 'hoje' && d !== hoje) return false;
       if(fDia === 'ontem' && d !== ant) return false;
-      if(fDia === 'antes' && !(d < ant)) return false;
       return true; })
     .sort(function(a, b){ return a.ret.rr < b.ret.rr ? -1 : a.ret.rr > b.ret.rr ? 1 : a.nrrqu - b.nrrqu; });
-  var blocos = fDec === 'todas' ? ['reag','esp'] : [fDec];
+  var blocos = ['reag','esp'];
   var wrap = el('div', 'enblocos');
   blocos.forEach(function(dec){
     var its = lst.filter(function(q){ return q.dec === dec; });
@@ -675,20 +674,25 @@ function desenhaEntrega(){
       var r = tb.insertRow();
       var a = r.insertCell(); a.className = 'rq'; a.textContent = (q.cdfil !== 1 ? 'F' + q.cdfil + ' · ' : '') + q.nrrqu;
       var hr = r.insertCell(); hr.className = 'hr'; hr.textContent = q.ret.dtret.slice(8, 10) + '/' + q.ret.dtret.slice(5, 7) + ' ' + (q.ret.hora || '');
-      var sc = r.insertCell(), pr = 0;
+      // só a série mais atrasada: a de menor posição no processo (o limbo depois do setor conta como um passo à frente)
+      var sc = r.insertCell(), pior = null;
       q.series.forEach(function(s){
-        if(s.et.d === 'ok'){ pr++; return; }
-        var ch = el('span', 'sr' + (s.et.d === 'reag' ? ' reag' : ''));
-        ch.append(el('b', null, '-' + s.serier), document.createTextNode(s.et.t)); ch.title = s.grupo;
-        sc.appendChild(ch);
+        if(s.et.d === 'ok') return;
+        var k = s.pos * 10 + (s.op === 2 ? 1 : 0);
+        if(!pior || k < pior.k) pior = {k:k, s:s};
       });
-      if(pr) sc.appendChild(el('span', 'pron', '+ ' + pr + (pr === 1 ? ' pronta' : ' prontas')));
+      if(pior){
+        var ch = el('span', 'sr' + (pior.s.et.d === 'reag' ? ' reag' : ''));
+        ch.append(el('b', null, '-' + pior.s.serier), document.createTextNode(pior.s.et.t)); ch.title = pior.s.grupo;
+        sc.appendChild(ch);
+      }
     });
     c.appendChild(t); wrap.appendChild(c);
   });
   box.appendChild(wrap);
 }
-['enCat','enDia','enDec'].forEach(function(id){ $(id).addEventListener('change', function(){
+$('enCat').addEventListener('change', function(){ var c = $('enCat').value; $('enDia').value = c === 'loja' ? 'hoje' : c ? 'ontem' : ''; });
+['enCat'].forEach(function(id){ $(id).addEventListener('change', function(){
   ENTREGA = null; $('enRes').textContent = ''; $('enConsultar').disabled = !enPronto();
 }); });
 $('enConsultar').addEventListener('click', carregaEntrega);

@@ -69,30 +69,17 @@ endereço do portal na Infalltech  (login por e-mail com código)
   - Ao abrir, cada horário ganha a etiqueta crítico/não crítico.
   - Retiradas mais antigas continuam em "Atrasadas", com a mesma contagem.
 
-## Aba Atrasos
-
-- Mostra o D-1 e o "D-2 ou antes" com todas as espécies juntas, sem banco novo: usa os mesmos dados de `pcp_painel`.
-- **Colunas:**
-  - Loja (16h) e Entregas (18h e 19h): atraso crítico;
-  - Sedex (20h, 21h e 22h): atraso não crítico.
-- **Linhas:** o dia e, embaixo dele, o setor onde as fórmulas estão. Cada setor inclui o limbo depois dele. A manipulação aparece por laboratório (Manip. interno, externo, diferenciados e sachês).
-- **Marcações:**
-  - o dia recebe "atraso crítico" quando Loja + Entregas somam metade ou mais do atraso;
-  - o setor com mais atraso crítico ganha moldura e a nota "trava do atraso crítico".
-
 ## Aba Entrega
 
 - Mostra só requisições atrasadas, ou seja, com o horário de retirada já passado. Os dados vêm da função `pcp_entrega`, criada na migration `pcp_007_entrega.sql`.
-- **Como consultar:** a tela abre vazia. O usuário escolhe os três filtros e clica em **Consultar**. Ao mudar qualquer filtro, a tela limpa até a próxima consulta.
-- **Filtros:**
-  - **Categoria:** Entregas (18h e 19h), Sedex (20h, 21h e 22h) ou Loja (16h);
-  - **Dia agendado:** hoje, ontem (D-1) ou antes de ontem;
-  - **Situação:** remarcar e aguardar, só remarcar ou só aguardar.
-- **Resultado:** blocos **Remarcar** e **Aguardar**, com uma linha por requisição. Cada linha mostra as séries que faltam, com o setor de cada uma, e o número de séries prontas.
+- **Como consultar:** a tela abre vazia. O usuário escolhe a **Categoria** e clica em **Consultar**. Ao mudar a categoria, a tela limpa até a próxima consulta.
+- **Categorias:** Entrega manhã (18h), Entrega tarde (19h), Sedex (20h, 21h e 22h) e Loja (16h).
+- **Dia agendado:** fixo, definido pela categoria. Loja olha o agendamento de hoje; Entrega manhã, Entrega tarde e Sedex olham o de ontem (D-1).
+- **Resultado:** sempre dois blocos, **Remarcar** e **Aguardar**, com uma linha por requisição.
+  - Cada linha mostra só a série mais atrasada: a que está no ponto mais atrás do processo.
   - **Remarcar:** alguma série ainda está em produção, de Atendimento até dentro da manipulação.
   - **Aguardar:** todas as séries já saíram do laboratório, estão na conferência ou no rótulo, ou estão prontas.
-- A aba Atrasos não tem blocos de resumo no topo; mostra só a tabela.
-
+- A antiga aba Atrasos saiu do menu.
 ## Aba Tempos (tempo por setor por semana)
 
 - Tempo de cada fórmula em cada setor do portal: da primeira entrada até a última saída do setor. Fica em `pcp_requisicao.s_<setor>_ini/_min/_util` e é calculado pelo gatilho da tabela.
