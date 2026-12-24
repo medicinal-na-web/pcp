@@ -644,6 +644,9 @@ function enNivel(r){
   if(p === 41 || p === 50) return 5;
   return 3;
 }
+// dentro do mesmo nível: no laboratório, agrupa por laboratório; nas outras etapas, primeiro quem está no setor, depois o limbo
+var EN_LAB_ORDEM = {'Interno':1, 'Diferenciados':2, 'Sachês':3, 'Externo':4};
+function enLabOrdem(r){ return enNivel(r) === 3 ? (EN_LAB_ORDEM[r.grupo] || 5) * 10 : (r.pos <= 10 ? 0 : 1) * 10 + (r.op === 2 ? 1 : 0); }
 var EN_DEC = {reag:'Reagendar', esp:'Esperar', ok:'Pronta'};
 function enPronto(){ return ['enCat','enDia'].every(function(id){ return $(id).value; }); }
 async function carregaEntrega(){
@@ -676,8 +679,9 @@ function desenhaEntrega(){
       q.pior = null;
       q.series.forEach(function(s){
         if(s.et.d === 'ok') return;
-        var k = s.pos * 10 + (s.op === 2 ? 1 : 0);
-        if(!q.pior || k < q.pior.k) q.pior = {k:k, s:s, n:enNivel(s)};
+        // pela etapa (Ficha … Rótulo); o externo no laboratório conta antes da Conferência, mesmo com posição maior
+        var n = enNivel(s), k = n * 1000 + s.pos * 10 + (s.op === 2 ? 1 : 0);
+        if(!q.pior || k < q.pior.k) q.pior = {k:k, s:s, n:n};
       });
       q.dec = q.series.some(function(s){ return s.et.d === 'reag'; }) ? 'reag' : q.series.some(function(s){ return s.et.d === 'esp'; }) ? 'esp' : 'ok';
       q.series.sort(function(a, b){ return String(a.serier).localeCompare(String(b.serier), 'pt-BR', {numeric:true}); });
@@ -694,8 +698,8 @@ function desenhaEntrega(){
     .sort(function(a, b){   // mais perto do início do processo primeiro; depois pelo horário
       var na = a.pior ? a.pior.n : 9, nb = b.pior ? b.pior.n : 9;
       if(na !== nb) return na - nb;
-      var ka = a.pior ? a.pior.k : 0, kb = b.pior ? b.pior.k : 0;
-      if(ka !== kb) return ka - kb;
+      var la = a.pior ? enLabOrdem(a.pior.s) : 0, lb = b.pior ? enLabOrdem(b.pior.s) : 0;   // laboratórios juntos
+      if(la !== lb) return la - lb;
       return a.ret.rr < b.ret.rr ? -1 : a.ret.rr > b.ret.rr ? 1 : a.nrrqu - b.nrrqu; });
   var blocos = ['reag','esp','ok'];
   var NOME = fCat === 'loja' ? {reag:'Possível atraso', esp:'Encaminhamento normal', ok:'Prontas'} : {reag:'Remarcar', esp:'Aguardar', ok:'Prontas'};
