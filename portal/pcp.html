@@ -129,6 +129,7 @@
 #pcproot table.atr td{text-align:center}
 #pcproot table.atr td.crit{color:#c0281b; font-weight:700}
 #pcproot table.atr tr.dia th.lin .tag{margin-left:8px}
+#pcproot table.atr tr th.lin.labl{color:var(--lab); font-weight:600; box-shadow:inset 4px 0 0 var(--lab)}
 </style>
 
 <div id="pcproot">
@@ -169,7 +170,7 @@
     <div class="wrap hidden" id="tab-atrasos">
       <div class="card">
         <h2>Atrasos: fórmulas que já passaram da data de retirada</h2>
-        <p class="sub">Todas as espécies juntas, separadas pelo agendamento. Loja (16h) e Entregas (18h e 19h) são atraso crítico; Sedex (20h Sedex 67, 21h MaisCabello e 22h Sedex) não é crítico. O dia fica marcado como crítico quando Loja + Entregas somam metade ou mais do atraso. Cada setor inclui o limbo depois dele (passe o mouse no número para ver a divisão). D-1 é o último dia útil antes de hoje.</p>
+        <p class="sub">Todas as espécies juntas, separadas pelo agendamento. Loja (16h) e Entregas (18h e 19h) são atraso crítico; Sedex (20h Sedex 67, 21h MaisCabello e 22h Sedex) não é crítico. O dia fica marcado como crítico quando Loja + Entregas somam metade ou mais do atraso. Cada setor inclui o limbo depois dele (passe o mouse no número para ver a divisão). A manipulação aparece por laboratório: interno, externo, diferenciados e sachês. D-1 é o último dia útil antes de hoje.</p>
       </div>
       <div class="kpis" id="atKpis"></div>
       <div class="card"><div class="tw" id="atTabela"></div></div>
@@ -506,7 +507,8 @@ var AT_COLS = [
   {k:'ent', t:'Entregas', s:'18h e 19h', crit:true},
   {k:'sedex', t:'Sedex', s:'20h, 21h e 22h', crit:false}
 ];
-var AT_SETORES = ['Ficha','Pesagem','Homogeneiz.','Manipulação','Conferência','Rótulo'];
+var AT_SETORES = ['Ficha','Pesagem','Homogeneiz.','Manip. interno','Manip. externo','Manip. diferenciados','Manip. sachês','Conferência','Rótulo'];
+var AT_LAB = {'Interno':'Manip. interno', 'Externo':'Manip. externo', 'Diferenciados':'Manip. diferenciados', 'Sachês':'Manip. sachês'};
 function atCol(h){
   if(h === '16h · Loja') return 'loja';
   if(h === '18h · Entrega manhã' || h === '19h · Entrega tarde') return 'ent';
@@ -520,7 +522,7 @@ function desenhaAtrasos(){
   DIAS.forEach(function(d){ m[d.k] = {}; AT_SETORES.forEach(function(st){ m[d.k][st] = {}; }); });
   linhas.forEach(function(r){
     if(!m[r.retirada]) return;
-    var st = r.setor === 'Manip. externo' ? 'Manipulação' : r.setor;
+    var st = (r.setor === 'Manipulação' || r.setor === 'Manip. externo') ? AT_LAB[r.grupo] : r.setor;
     var c = atCol(r.horario), x = m[r.retirada][st][c] = m[r.retirada][st][c] || {setor:0, limbo:0};
     x[r.tipo === 'limbo' ? 'limbo' : 'setor'] += r.n;
   });
@@ -561,7 +563,7 @@ function desenhaAtrasos(){
       var tot = AT_COLS.reduce(function(a, c){ return a + val(d.k, st, c.k); }, 0) + val(d.k, st, 'sem');
       if(!tot) return;
       var r = tb.insertRow(); r.className = 'hora' + (d.k === 'D-1' ? ' ontem' : '');
-      r.appendChild(el('th','lin', st));
+      var hl = el('th','lin', st); if(/^Manip\./.test(st)){ hl.classList.add('labl'); hl.title = 'Laboratório de manipulação'; } r.appendChild(hl);
       AT_COLS.forEach(function(c){
         var x = r.insertCell(), o = m[d.k][st][c.k], v = o ? o.setor + o.limbo : 0;
         x.textContent = v ? n0(v) : '·'; if(!v) x.classList.add('vazio');

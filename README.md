@@ -75,7 +75,7 @@ endereço do portal na Infalltech  (login por e-mail com código)
 - **Colunas:**
   - Loja (16h) e Entregas (18h e 19h): atraso crítico;
   - Sedex (20h, 21h e 22h): atraso não crítico.
-- **Linhas:** o dia e, embaixo dele, o setor onde as fórmulas estão. Cada setor inclui o limbo depois dele, e Manip. externo entra em Manipulação.
+- **Linhas:** o dia e, embaixo dele, o setor onde as fórmulas estão. Cada setor inclui o limbo depois dele. A manipulação aparece por laboratório (Manip. interno, externo, diferenciados e sachês).
 - **Marcações:**
   - o dia recebe "atraso crítico" quando Loja + Entregas somam metade ou mais do atraso;
   - o setor com mais atraso crítico ganha moldura e a nota "trava do atraso crítico".
