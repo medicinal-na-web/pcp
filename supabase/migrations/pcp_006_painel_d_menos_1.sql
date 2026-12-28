@@ -14,7 +14,7 @@ begin
   d_hoje := (now() at time zone 'America/Sao_Paulo')::date;
   select max(g)::date into d_ant
     from generate_series(d_hoje - 10, d_hoje - 1, interval '1 day') g
-   where extract(isodow from g) <> 7
+   where extract(isodow from g) < 6
      and not exists (select 1 from public.pcp_feriado f where f.dia = g::date);
   select jsonb_build_object(
     'atualizado_em', (select max(carregado_em) from public.pcp_requisicao),
