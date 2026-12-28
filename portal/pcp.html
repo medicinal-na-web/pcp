@@ -755,7 +755,7 @@ async function buscaRequisicao(){
     var c = el('div', 'card enreq'), h = el('h3');
     h.appendChild(el('span', null, 'Requisição ' + n));
     var x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Fechar'; x.addEventListener('click', function(){ box.textContent = ''; });
-    if(!lst.length){ h.appendChild(x); c.append(h, el('p', 'sub', 'Requisição não encontrada nos dados carregados (últimos 90 dias).')); box.appendChild(c); return; }
+    if(!lst.length){ h.appendChild(x); c.append(h, el('p', 'sub', 'Requisição não encontrada nos dados carregados.')); box.appendChild(c); return; }
     lst.forEach(function(r){ r.et = enEtapa(r); r.n = enNivel(r); });
     var dec = lst.some(function(r){ return r.et.d === 'reag'; }) ? 'reag' : lst.some(function(r){ return r.et.d === 'esp'; }) ? 'esp' : 'ok';
     h.append(el('span', 'dec ' + dec, {reag:'Remarcar / possível atraso', esp:'Aguardar', ok:'Pronta'}[dec]), x);
