@@ -230,7 +230,7 @@
     <div class="wrap hidden" id="tab-tempos">
       <div class="card">
         <h2>Tempo por setor, semana a semana</h2>
-        <p class="sub">Quanto tempo cada fórmula ficou em cada setor, da entrada à saída, agrupado pela semana do ano (ISO, de segunda a domingo) em que entrou no setor. Horas úteis contam só o expediente (seg–sex 8h–21h, sáb 8h–12h, sem domingos e feriados). Ficha soma impressão e conferência; Rótulo soma coleta e conferência; Manipulação é o laboratório da espécie (interno, sachê, diferenciados ou externo). Passe o mouse no número para ver quantas fórmulas entraram na conta.</p>
+        <p class="sub">Quanto tempo cada fórmula levou em cada setor, da saída do setor anterior até a saída do setor (a espera antes do setor conta como tempo do setor), agrupado pela semana do ano (ISO, de segunda a domingo) em que saiu do setor anterior. Horas úteis contam só o expediente (seg–sex 8h–21h, sáb 8h–12h, sem domingos e feriados). Ficha soma impressão e conferência; Rótulo soma coleta e conferência; Manipulação é o laboratório da espécie (interno, sachê, diferenciados ou externo). Passe o mouse no número para ver quantas fórmulas entraram na conta.</p>
         <div class="filtros" style="margin-top:12px">
           <div><label for="tpAno">Ano</label><select id="tpAno"></select></div>
           <div><label for="tpGrupo">Laboratório</label><select id="tpGrupo"><option value="">Todos</option><option>Interno</option><option>Diferenciados</option><option>Externo</option><option>Sachês</option></select></div>
@@ -240,6 +240,17 @@
       </div>
       <div class="card"><div class="tw" id="tpTabela"></div></div>
       <div class="err" id="tpErr"></div>
+      <div class="card">
+        <h2>Vazão por hora</h2>
+        <p class="sub">Quantas fórmulas saem de cada setor em cada hora do dia, na média dos dias úteis do período (segunda a sexta, sem feriados). Ex.: "11h" é das 11:00 às 11:59. Usa o filtro de laboratório acima. A cor compara as horas de um mesmo setor: quanto mais escuro, mais fórmulas naquela hora.</p>
+        <div class="filtros" style="margin-top:12px">
+          <div><label for="vzDe">De</label><input id="vzDe" type="date"></div>
+          <div><label for="vzAte">Até</label><input id="vzAte" type="date"></div>
+          <button type="button" id="vzConsultar">Consultar</button>
+        </div>
+        <div class="tw" id="vzTabela" style="margin-top:12px"></div>
+        <div class="err" id="vzErr"></div>
+      </div>
     </div>
 
     <div class="wrap hidden" id="tab-acessos">
@@ -839,8 +850,61 @@ function desenhaTempos(){
   var leg = el('p','sub','Cor só nas semanas mais lentas que a semana típica do setor no ano (mediana das semanas): amarelo claro a partir de 20% acima, laranja a partir de 50% acima, vermelho a partir do dobro. Semana típica: ' + SETORES.map(function(st){ return st + ' ' + h1(tipico[st]) + ' h'; }).join(' · ') + '.');
   box.appendChild(leg);
 }
+/* vazão por hora */
+var VZ_SETORES = ['Ficha','Pesagem','Homogeneização','Manipulação','Conferência','Rótulo'];
+(function(){
+  function iso(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  var h = new Date(), a = new Date(h), d = new Date(h);
+  a.setDate(h.getDate() - 1); d.setDate(h.getDate() - 28);
+  $('vzDe').value = iso(d); $('vzAte').value = iso(a);
+})();
+async function carregaVazao(){
+  var box = $('vzTabela'); $('vzErr').textContent = '';
+  if(!$('vzDe').value || !$('vzAte').value){ $('vzErr').textContent = 'Escolha o período.'; return; }
+  box.replaceChildren(el('p','sub','Carregando…'));
+  $('vzConsultar').disabled = true;
+  try{
+    var v = await rpc('pcp_vazao_hora', {p_de: $('vzDe').value, p_ate: $('vzAte').value, p_grupo: $('tpGrupo').value || null});
+    desenhaVazao(v);
+  }catch(e){ box.replaceChildren(); if(String(e.message) !== 'sessao') $('vzErr').textContent = e.message || 'Não foi possível carregar a vazão.'; }
+  finally{ $('vzConsultar').disabled = false; }
+}
+function desenhaVazao(v){
+  var box = $('vzTabela'); box.replaceChildren();
+  var linhas = (v && v.linhas) || [];
+  if(!linhas.length){ box.appendChild(el('p','sub','Sem saídas no período.')); return; }
+  var m = {}, horas = {};
+  linhas.forEach(function(r){ (m[r.setor] = m[r.setor] || {})[r.hora] = r; if(Number(r.por_dia) >= 1) horas[r.hora] = 1; });
+  var hs = Object.keys(horas).map(Number).sort(function(a, b){ return a - b; });
+  var t = el('table','sem'), hr = t.createTHead().insertRow();
+  hr.appendChild(el('th','lin','Setor'));
+  hs.forEach(function(h){ hr.appendChild(el('th', null, h + 'h')); });
+  hr.appendChild(el('th', null, 'Total/dia'));
+  var tb = t.createTBody();
+  VZ_SETORES.forEach(function(st){
+    var row = m[st] || {}, tr = tb.insertRow();
+    tr.appendChild(el('th','lin', st));
+    var max = 0, tot = 0, pico = null;
+    Object.keys(row).forEach(function(h){ var x = Number(row[h].por_dia); tot += x; if(x > max){ max = x; pico = h; } });
+    hs.forEach(function(h){
+      var td = tr.insertCell(), r = row[h];
+      if(!r){ td.textContent = '·'; td.className = 'vazio'; return; }
+      var x = Number(r.por_dia), q = max ? x / max : 0;
+      td.textContent = n0(x);
+      td.title = st + ' · ' + h + 'h às ' + h + 'h59: ' + h1(x) + ' fórmulas por dia útil (' + n0(r.n) + ' no período)';
+      td.style.background = 'rgba(31,95,168,' + (0.06 + 0.74 * q).toFixed(2) + ')';
+      if(q > 0.6) td.style.color = '#fff';
+    });
+    var tt = tr.insertCell(); tt.textContent = n0(tot); tt.style.fontWeight = '700';
+    if(pico != null) tt.title = 'Pico às ' + pico + 'h';
+  });
+  box.appendChild(t);
+  box.appendChild(el('p','sub', v.dias + ' dias úteis entre ' + new Date(v.de + 'T12:00:00').toLocaleDateString('pt-BR') + ' e ' + new Date(v.ate + 'T12:00:00').toLocaleDateString('pt-BR') + (v.grupo ? ' · laboratório ' + v.grupo : ' · todos os laboratórios') + '. Horas com menos de 1 fórmula por dia em todos os setores ficam de fora.'));
+}
+$('vzConsultar').addEventListener('click', carregaVazao);
+
 $('tpAno').addEventListener('change', carregaTempos);
-$('tpGrupo').addEventListener('change', carregaTempos);
+$('tpGrupo').addEventListener('change', function(){ carregaTempos(); carregaVazao(); });
 $('tpMedida').addEventListener('change', desenhaTempos);
 
 /* acessos (admin) */
@@ -891,7 +955,7 @@ document.querySelectorAll('#pcproot nav.tabs button').forEach(function(b){
     document.querySelectorAll('#pcproot nav.tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
     ['painel','atrasos','entrega','tempos','acessos'].forEach(function(t){ $('tab-' + t).classList.toggle('hidden', b.dataset.tab !== t); });
     if(b.dataset.tab === 'acessos') carregaAcessos();
-    if(b.dataset.tab === 'tempos') carregaTempos();
+    if(b.dataset.tab === 'tempos'){ carregaTempos(); carregaVazao(); }
   });
 });
 

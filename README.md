@@ -87,12 +87,14 @@ endereço do portal na Infalltech  (login por e-mail com código)
 - A antiga aba Atrasos saiu do menu.
 ## Aba Tempos (tempo por setor por semana)
 
-- Tempo de cada fórmula em cada setor do portal: da primeira entrada até a última saída do setor. Fica em `pcp_requisicao.s_<setor>_ini/_min/_util` e é calculado pelo gatilho da tabela.
+- Tempo de cada fórmula em cada setor do portal: da saída do setor anterior até a saída do setor (a espera antes do setor conta como tempo do setor; se não houver saída anterior, usa a entrada do próprio setor). Ordem: Atendimento → Ficha → Pesagem → Homogeneização → Manipulação → Conferência → Rótulo; o externo vem direto da Pesagem. Fica em `pcp_requisicao.s_<setor>_ini/_min/_util` e é calculado pelo gatilho da tabela.
   - Ficha = impressão + conferência.
   - Rótulo = coleta + conferência.
   - Manipulação = I_MANI, I_SACHE, I_DIFE ou E_MANI.
 - Agrupamento: semana ISO (segunda a domingo) em que a fórmula entrou no setor. A função é `pcp_tempos_semana(ano, laboratório)`.
 - Medidas: mediana e média em horas úteis, e mediana em horas corridas.
+- **Vazão por hora:** fórmulas que saem de cada setor em cada hora do dia, média por dia útil (seg–sex, sem feriados) no período escolhido (até 120 dias). Função `pcp_vazao_hora(de, ate, laboratório)`, na migration `pcp_009_tempo_desde_saida_anterior.sql`.
+- **Cuidado com os nomes das colunas:** as colunas `conferencia_*` guardam a Homogeneização (CDETAPA 20) e as `homogeneizacao_*` guardam a Conferência (CDETAPA 03), herança do pivô do PCP_v19.
 - Histórico de 2026 recarregado pelo workflow `PCP - Recarga de histórico (manual)` (id `2BStJsCjY0Z9SUds`), uma quinzena por vez: um mês inteiro chegou a derrubar o n8n.
 
 ## Carga de dados (n8n, instância principal)

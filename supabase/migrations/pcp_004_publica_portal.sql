@@ -7,7 +7,7 @@ do $$
 declare h text; b text;
 begin
   select string_agg(txt, '' order by id) into h from public._pcp_stage;
-  if md5(h) <> '44364114999bf2ed63ee86704c5e1905' then raise exception 'md5 do app não confere: %', md5(h); end if;
+  if md5(h) <> 'd44a2f0e66e22325c8b64a681ecf686e' then raise exception 'md5 do app não confere: %', md5(h); end if;
   b := replace(encode(convert_to(h, 'UTF8'), 'base64'), E'\n', '');
   delete from public._brasa_parts_pcp;
   insert into public._brasa_parts_pcp (part, b)
