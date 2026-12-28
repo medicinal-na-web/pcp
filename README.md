@@ -83,6 +83,7 @@ endereço do portal na Infalltech  (login por e-mail com código)
   - colunas: **Possível atraso**, **Encaminhamento normal** e **Prontas**, com a mesma regra.
 - Cada linha mostra só a série mais atrasada. Nas prontas, mostra quantas séries a requisição tem.
 - **Ordem e cores por criticidade:** Ficha (inclui Atendimento) → Pesagem → Homogeneização → laboratório (interno, diferenciados, sachês, externo) → Conferência → Rótulo. Quanto mais perto do início do processo, mais para cima. Na coluna de atraso (Remarcar / Possível atraso), a etapa tem fundo claro com uma barra à esquerda, do vermelho ao amarelo; nas outras colunas, a mesma escala em tons de cinza.
+- **Busca por requisição:** no canto direito dos filtros, digite o número e clique em **Ver séries** (ou tecle Enter). Aparece um quadro com cada série da requisição: espécie, onde está e o agendamento de retirada, com a mesma escala de cores. Vale para qualquer data dentro da janela carregada (90 dias) e usa a função `pcp_busca_requisicao`, criada na migration `pcp_008_busca_requisicao.sql`.
 - A antiga aba Atrasos saiu do menu.
 ## Aba Tempos (tempo por setor por semana)
 

@@ -144,9 +144,9 @@
 #pcproot .sr.reag{background:#fdecea; color:#a3271b}
 #pcproot .sr b{color:inherit; opacity:.75}
 #pcproot .enbloco .sr.n0,#pcproot .enbloco .sr.n1,#pcproot .enbloco .sr.n2,#pcproot .enbloco .sr.n3,#pcproot .enbloco .sr.n4,#pcproot .enbloco .sr.n5{border-left:3px solid transparent; border-radius:4px}
-#pcproot .enbloco.reag .sr.n0{background:#fbe3e0; color:#8e1a12; border-left-color:#b3261e} #pcproot .enbloco.reag .sr.n1{background:#fce8e1; color:#9a2f1a; border-left-color:#d0452b}
-#pcproot .enbloco.reag .sr.n2{background:#fdeee3; color:#9a4a18; border-left-color:#e57a3a} #pcproot .enbloco.reag .sr.n3{background:#fef4e2; color:#86591a; border-left-color:#eeb04f}
-#pcproot .enbloco.reag .sr.n4{background:#fef8e8; color:#7a6224; border-left-color:#f3cf7e} #pcproot .enbloco.reag .sr.n5{background:#fffbf0; color:#7a6a40; border-left-color:#f7e2ad}
+#pcproot .enbloco.reag .sr.n0,#pcproot .enbloco .sr.rg.n0{background:#fbe3e0; color:#8e1a12; border-left-color:#b3261e} #pcproot .enbloco.reag .sr.n1,#pcproot .enbloco .sr.rg.n1{background:#fce8e1; color:#9a2f1a; border-left-color:#d0452b}
+#pcproot .enbloco.reag .sr.n2,#pcproot .enbloco .sr.rg.n2{background:#fdeee3; color:#9a4a18; border-left-color:#e57a3a} #pcproot .enbloco.reag .sr.n3,#pcproot .enbloco .sr.rg.n3{background:#fef4e2; color:#86591a; border-left-color:#eeb04f}
+#pcproot .enbloco.reag .sr.n4,#pcproot .enbloco .sr.rg.n4{background:#fef8e8; color:#7a6224; border-left-color:#f3cf7e} #pcproot .enbloco.reag .sr.n5,#pcproot .enbloco .sr.rg.n5{background:#fffbf0; color:#7a6a40; border-left-color:#f7e2ad}
 #pcproot .enbloco .sr.n0{background:#eceef1; color:#2f353c; border-left-color:#5c636c} #pcproot .enbloco .sr.n1{background:#eff1f3; color:#3a4048; border-left-color:#757c85}
 #pcproot .enbloco .sr.n2{background:#f2f3f5; color:#454c54; border-left-color:#8f959d} #pcproot .enbloco .sr.n3{background:#f4f5f7; color:#50575f; border-left-color:#a9aeb5}
 #pcproot .enbloco .sr.n4{background:#f6f7f8; color:#5a6169; border-left-color:#c3c7cc} #pcproot .enbloco .sr.n5{background:#f8f9fa; color:#646b73; border-left-color:#dadde1}
@@ -156,6 +156,13 @@
 #pcproot .dec.ok{background:#e6f2ec; color:#2e7d5b} #pcproot .sr.ok{background:#e6f2ec; color:#2e7d5b}
 #pcproot .enbloco h3 small{font-weight:400; color:var(--mut); font-size:13px}
 #pcproot table.ent td.hr{width:90px; color:var(--mut); white-space:nowrap}
+#pcproot .enbusca{margin-left:auto; padding-left:16px; border-left:1px solid var(--line)}
+#pcproot .enbusca input{width:170px; padding:8px 10px; font-size:15px}
+#pcproot .enreq{border-top:4px solid var(--brand)}
+#pcproot .enreq h3{margin:0 0 8px; font-size:16px; display:flex; gap:10px; align-items:center}
+#pcproot .enreq h3 .x{margin-left:auto; background:transparent; color:var(--mut); border:0; padding:2px 8px; font-size:18px}
+#pcproot .enreq table.ent td.se{font-weight:700; width:60px}
+#pcproot .enreq table.ent td.gr{width:130px; color:var(--mut)}
 #pcproot .pron{color:var(--mut); font-size:12px; white-space:nowrap}
 #pcproot table.atr tr th.lin.labl{color:var(--lab); font-weight:600; box-shadow:inset 4px 0 0 var(--lab)}
 </style>
@@ -211,8 +218,11 @@
           <div><label for="enCat">Categoria</label><select id="enCat"><option value="">Escolha…</option><option value="manha">Entrega manhã (18h)</option><option value="tarde">Entrega tarde (19h)</option><option value="sedex">Sedex (20h, 21h e 22h)</option><option value="loja">Loja (16h)</option></select></div>
           <div><label for="enDia">Dia agendado</label><select id="enDia" disabled title="Definido pela categoria: Loja olha hoje; Entregas e Sedex olham ontem"><option value="">pela categoria</option><option value="hoje">Hoje</option><option value="ontem">Ontem (D-1)</option></select></div>
           <button type="button" id="enConsultar" disabled>Consultar</button>
+          <div class="enbusca"><label for="enReq">Requisição</label><input id="enReq" inputmode="numeric" placeholder="nº da requisição"></div>
+          <button type="button" class="sec" id="enBuscar">Ver séries</button>
         </div>
       </div>
+      <div id="enReqRes"></div>
       <div id="enRes"></div>
       <div class="err" id="enErr"></div>
     </div>
@@ -733,6 +743,39 @@ $('enCat').addEventListener('change', function(){ var c = $('enCat').value; $('e
   ENTREGA = null; $('enRes').textContent = ''; $('enConsultar').disabled = !enPronto();
 }); });
 $('enConsultar').addEventListener('click', carregaEntrega);
+
+/* busca por requisição: situação de cada série */
+async function buscaRequisicao(){
+  var box = $('enReqRes'), n = $('enReq').value.replace(/\D/g, '');
+  box.textContent = ''; $('enErr').textContent = '';
+  if(!n) return;
+  $('enBuscar').disabled = true;
+  try{
+    var lst = await rpc('pcp_busca_requisicao', {p_nrrqu: Number(n)}) || [];
+    var c = el('div', 'card enreq'), h = el('h3');
+    h.appendChild(el('span', null, 'Requisição ' + n));
+    var x = el('button', 'x', '×'); x.type = 'button'; x.title = 'Fechar'; x.addEventListener('click', function(){ box.textContent = ''; });
+    if(!lst.length){ h.appendChild(x); c.append(h, el('p', 'sub', 'Requisição não encontrada nos dados carregados (últimos 90 dias).')); box.appendChild(c); return; }
+    lst.forEach(function(r){ r.et = enEtapa(r); r.n = enNivel(r); });
+    var dec = lst.some(function(r){ return r.et.d === 'reag'; }) ? 'reag' : lst.some(function(r){ return r.et.d === 'esp'; }) ? 'esp' : 'ok';
+    h.append(el('span', 'dec ' + dec, {reag:'Remarcar / possível atraso', esp:'Aguardar', ok:'Pronta'}[dec]), x);
+    c.appendChild(h);
+    var t = el('table', 'ent'), tb = t.createTBody();
+    lst.sort(function(a, b){ return String(a.serier).localeCompare(String(b.serier), 'pt-BR', {numeric:true}); });
+    lst.forEach(function(r){
+      var tr = tb.insertRow();
+      var a = tr.insertCell(); a.className = 'se'; a.textContent = '-' + r.serier;
+      var g = tr.insertCell(); g.className = 'gr'; g.textContent = r.grupo;
+      var e = tr.insertCell(), ch = el('span', r.et.d === 'ok' ? 'sr ok' : 'sr n' + r.n + (r.et.d === 'reag' ? ' rg' : ''), r.et.t); e.appendChild(ch);
+      var d = tr.insertCell(); d.className = 'hr';
+      d.textContent = r.dtret ? r.dtret.slice(8, 10) + '/' + r.dtret.slice(5, 7) + ' ' + (r.hora || '') + ' · ' + r.horario.replace(/^\d+h · /, '') : 'sem retirada';
+    });
+    c.classList.add('enbloco'); c.appendChild(t); box.appendChild(c);
+  }catch(e){ if(String(e.message) !== 'sessao') $('enErr').textContent = e.message || 'Não foi possível buscar a requisição.'; }
+  finally{ $('enBuscar').disabled = false; }
+}
+$('enBuscar').addEventListener('click', buscaRequisicao);
+$('enReq').addEventListener('keydown', function(e){ if(e.key === 'Enter') buscaRequisicao(); });
 
 /* tempos por setor e semana */
 var SETORES = ['Ficha','Pesagem','Homogeneização','Manipulação','Conferência','Rótulo'];
